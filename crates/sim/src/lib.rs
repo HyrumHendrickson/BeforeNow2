@@ -1,0 +1,14 @@
+//! How the hero moves. Pure and deterministic: same level and same inputs
+//! give the same result, which is what lets tools and tests play the game.
+
+mod body;
+mod gas;
+mod hero;
+mod reach;
+pub mod tune;
+mod wisp;
+
+pub use gas::{gas, vent_surface, Gas};
+pub use hero::{Hero, Input};
+pub use reach::{unreached, Reach};
+pub use wisp::Wisp;

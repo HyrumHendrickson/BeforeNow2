@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+world = { path = "crates/world" }
+sim = { path = "crates/sim" }
+art = { path = "crates/art" }
+stage = { path = "crates/stage" }
+macroquad = { version = "0.4", default-features = false }
+png = "0.17"
+
+# `n % 2 == 0` reads better than `n.is_multiple_of(2)`.
+[workspace.lints.clippy]
+manual_is_multiple_of = "allow"
+
+# Art is painted at start-up, so even debug builds need fast maths.
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

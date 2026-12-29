@@ -1,0 +1,72 @@
+//! Whatever has been placed in the level, and the smoke and light it gives.
+
+use super::{Scene, Tex};
+use crate::noise::{hash, rnd, smooth, FAR};
+use crate::props::MOTE;
+use crate::Id;
+use std::f32::consts::PI;
+use world::{Kind, TILE};
+
+impl Scene<'_> {
+    pub(super) fn things(&mut self) {
+        let lv = self.lv;
+        // Big things stand behind small ones.
+        for tall in [true, false] {
+            for e in &lv.entities {
+                let Some(id) = Id::of(e.kind) else { continue };
+                let img = self.art.get(id);
+                let (w, h) = id.frame().unwrap_or((img.w, img.h));
+                if (h > 100) != tall || matches!(e.kind, Kind::Wisp | Kind::Vent) {
+                    continue;
+                }
+                let (cx, foot) = (e.x * TILE + TILE / 2, (e.y + 1) * TILE);
+                let mirrored = matches!(e.kind, Kind::Oak | Kind::Birch | Kind::Bush | Kind::Cypress | Kind::Log);
+                let flip = mirrored && hash(e.x, e.y, 1) % 2 == 0;
+                let form = match e.kind {
+                    Kind::Cypress => (hash(e.x, e.y, 36) % 3) as i32,
+                    Kind::Reeds => self.sway(cx as f32, foot as f32),
+                    _ => 0,
+                };
+                self.put(Tex::Art(id), [form * w, 0, w, h], cx - w / 2, foot - h + 2, flip, 255);
+                match e.kind {
+                    Kind::Lantern => self.lamp(cx + 6, foot - 37, e.x),
+                    Kind::Cottage => self.smoke(cx + 38, foot - 140),
+                    Kind::Hut => {
+                        self.lamp(cx - 60, foot - 83, e.x);
+                        self.lamp(cx - 26, foot - 75, e.x + 1);
+                        self.smoke(cx + 28, foot - 162);
+                    }
+                    Kind::Runestone => self.sparks(cx, foot, e.x),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn lamp(&mut self, x: i32, y: i32, seed: i32) {
+        let flicker = 215.0 + 40.0 * smooth(self.view.time * 5.0, seed as f32, FAR, 2);
+        self.put(Tex::Art(Id::Glow), [0, 0, 128, 128], x - 64, y - 64, false, flicker as u8);
+    }
+
+    pub(super) fn mote(&mut self, kind: i32, x: f32, y: f32, flip: bool, alpha: f32) {
+        let half = (MOTE / 2) as f32;
+        let src = [kind * MOTE, 0, MOTE, MOTE];
+        self.put(Tex::Art(Id::Motes), src, (x - half) as i32, (y - half) as i32, flip, alpha.clamp(0.0, 255.0) as u8);
+    }
+
+    fn smoke(&mut self, x: i32, y: i32) {
+        for i in 0..14 {
+            let t = (self.view.time * 0.09 + i as f32 / 14.0).fract();
+            let sway = (t * 7.0 + i as f32).sin() * 3.0 * t + t * t * 34.0;
+            self.mote(5, x as f32 + sway, y as f32 - t * 62.0, false, 255.0 * (1.0 - t * t));
+        }
+    }
+
+    fn sparks(&mut self, x: i32, y: i32, seed: i32) {
+        for i in 0..6 {
+            let t = (self.view.time * 0.12 + rnd(i, seed, 3)).fract();
+            let sx = x as f32 + (rnd(i, seed, 4) - 0.5) * 44.0 + (t * 9.0 + i as f32).sin() * 3.0;
+            self.mote(1, sx, y as f32 - 6.0 - t * 64.0, false, 255.0 * (t * PI).sin());
+        }
+    }
+}

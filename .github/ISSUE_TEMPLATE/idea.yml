@@ -1,0 +1,20 @@
+name: An idea
+description: Something the game or the editor could do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please look through TODO.md first. It may already be on the road.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is the idea?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What does it add?
+      description: Which pillar does it serve - beauty, movement, discovery, action or lightness?
+    validations:
+      required: true

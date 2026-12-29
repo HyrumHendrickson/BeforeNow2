@@ -1,0 +1,60 @@
+//! What lies behind the playfield, and the air in front of it.
+
+use super::Scene;
+use crate::noise::rnd;
+use crate::sky::SKY_H;
+use crate::Id;
+use world::Biome;
+
+impl Scene<'_> {
+    pub(super) fn backdrop(&mut self) {
+        match self.lv.biome {
+            Biome::Meadow => self.meadow(),
+            Biome::Swamp => self.swamp(),
+        }
+    }
+
+    fn meadow(&mut self) {
+        let (h, t) = (self.view.h as f32, self.view.time);
+        // In very tall windows the hills stay close enough to meet the woods.
+        let horizon = (h * 0.60).max(h - 330.0);
+        self.layer(Id::Sky, horizon - (SKY_H - 60) as f32, 0.0, 0.0);
+        self.layer(Id::Clouds, horizon - 218.0, 0.04, t * 2.2);
+        self.layer(Id::Peaks, horizon - 142.0, 0.09, 0.0);
+        self.layer(Id::Hills, horizon - 58.0, 0.18, 0.0);
+        self.layer(Id::Woods, h - 192.0, 0.34, 0.0);
+        self.layer(Id::Thicket, h - 192.0, 0.55, 0.0);
+    }
+
+    fn swamp(&mut self) {
+        let h = self.view.h as f32;
+        let horizon = (h * 0.62).max(h - 300.0);
+        self.layer(Id::Dusk, horizon - 545.0, 0.02, 0.0);
+        self.layer(Id::Fen, horizon - 14.0, 0.10, 0.0);
+        self.layer(Id::FarTrees, h - 505.0, 0.16, 0.0);
+        self.layer(Id::MidTrees, h - 485.0, 0.32, 0.0);
+        self.layer(Id::NearTrees, h - 470.0, 0.52, 0.0);
+    }
+
+    /// Sunbeams and pollen between the hero and the viewer.
+    pub(super) fn air(&mut self) {
+        let (v, t) = (self.view, self.view.time);
+        let swamp = self.lv.biome == Biome::Swamp;
+        self.layer(Id::Beams, -20.0, 0.25, t * 3.0);
+        if swamp {
+            self.layer(Id::Mist, v.h as f32 - 176.0, 0.7, t * 5.0);
+            self.layer(Id::Mist, v.h as f32 - 130.0, 1.15, 300.0 - t * 8.0);
+        }
+        for i in 0..36 {
+            let (px, py) = (rnd(i, 0, 14) * 900.0, rnd(i, 1, 14) * 600.0);
+            let near = 0.8 + 0.5 * rnd(i, 2, 14);
+            let x = (px + t * (6.0 + 8.0 * near) - v.x as f32 * near).rem_euclid(v.w as f32 + 16.0) - 8.0;
+            let y = (py + (t * 0.7 + i as f32).sin() * 9.0 - t * 3.0 - v.y as f32 * near).rem_euclid(v.h as f32 + 16.0)
+                - 8.0;
+            let shine = 130.0 + 110.0 * (t * 1.7 + i as f32 * 2.0).sin();
+            // Pollen by day; fireflies, which blink, at dusk.
+            let shine = if swamp { shine * 2.0 - 190.0 } else { shine };
+            self.mote(i32::from(swamp || i % 7 == 0), x + v.x as f32, y + v.y as f32, false, shine);
+        }
+    }
+}

@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tag matches version, tests pass
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
+      - run: cargo test --workspace --locked
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: windows, exe: .exe }
+          - { os: macos-latest, name: macos, exe: "" }
+          - { os: ubuntu-22.04, name: linux, exe: "" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked -p game -p loom
+      - name: Pack
+        run: |
+          dir="before-now-2-$GITHUB_REF_NAME-${{ matrix.name }}"
+          mkdir "$dir"
+          cp "target/release/before-now-2${{ matrix.exe }}" "target/release/loom${{ matrix.exe }}" "$dir"
+          cp -r levels LICENSE CREDITS.md CHANGELOG.md "$dir"
+          cp assets/OFL.txt "$dir/FONT-LICENSE.txt"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$dir.zip" "$dir"; else tar czf "$dir.tar.gz" "$dir"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            before-now-2-*.zip
+            before-now-2-*.tar.gz
+          if-no-files-found: error
+
+  web:
+    name: Build (web)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh web/build.sh
+      - run: zip -j "before-now-2-$GITHUB_REF_NAME-web.zip" web/index.html CREDITS.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: before-now-2-*-web.zip
+          if-no-files-found: error
+
+  draft:
+    name: Prepare the draft release
+    needs: [build, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --generate-notes --title "Before Now 2 $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -1,0 +1,19 @@
+# Built
+/target
+/web/index.html
+/pictures
+
+# Personal
+/settings.txt
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Pictures from `loom render`; the ones for the docs are kept
+*.png
+!/docs/*.png
+
+# Patches and half-written levels
+*.patch
+*.part

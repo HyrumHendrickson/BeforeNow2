@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Before Now 2</title>
+<meta name="claude:search" content="Before Now 2, a small pixel art platformer set in a sunny folklore countryside. The player walks and jumps a hooded wanderer in a red cloak across grassy ledges, planks and brambles. An early prototype of a metroidvania.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1828; color: #fff3d0; font: 18px/1.5 Georgia, serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; image-rendering: pixelated; }
+  #wait { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1"></canvas>
+<div id="wait">waking the meadow</div>
+<script>var register_plugin; // the loader forgets to declare this</script>
+<script>
+@@LOADER@@
+</script>
+<script id="wasm" type="text/plain">
+@@WASM@@
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const screen = $("glcanvas");
+  const send = (type, code) => screen.dispatchEvent(new KeyboardEvent(type, { code }));
+
+  // The game is carried inside this page, so nothing has to be fetched.
+  const bytes = Uint8Array.from(atob($("wasm").textContent.replace(/\s/g, "")), c => c.charCodeAt(0));
+  WebAssembly.compileStreaming = undefined;
+  window.fetch = () => Promise.resolve(new Response(bytes));
+  load("game.wasm");
+
+  // The words go once the game has drawn its first frames.
+  setTimeout(function look() {
+    if (wasm_exports) requestAnimationFrame(() => requestAnimationFrame(() => $("wait").remove()));
+    else setTimeout(look, 50);
+  }, 50);
+
+  // Let go of everything when the page loses the keyboard.
+  addEventListener("blur", () => ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space", "KeyA", "KeyD", "KeyS", "KeyW", "KeyZ"].forEach(k => send("keyup", k)));
+}
+</script>
+</body>
+</html>

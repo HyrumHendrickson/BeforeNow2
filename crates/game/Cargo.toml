@@ -1,0 +1,22 @@
+[package]
+name = "game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+description = "Before Now 2: the game"
+
+[[bin]]
+name = "before-now-2"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+world.workspace = true
+sim.workspace = true
+art.workspace = true
+stage.workspace = true
+macroquad.workspace = true

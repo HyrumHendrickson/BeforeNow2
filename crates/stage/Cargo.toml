@@ -1,0 +1,17 @@
+[package]
+name = "stage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+description = "Before Now 2: windows, input, camera and menus"
+
+[lints]
+workspace = true
+
+[dependencies]
+art.workspace = true
+macroquad.workspace = true
+sim.workspace = true
+world.workspace = true
