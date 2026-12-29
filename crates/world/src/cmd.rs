@@ -1,26 +1,50 @@
 //! Edits as data. The window, the command line and batch scripts all speak
 //! this one language, so anything a person can do an agent can do too.
 
-use crate::{format::ints, Biome, Entity, Kind, Level, Tile};
+use crate::{
+    format::{ints, letter},
+    Biome, Entity, Kind, Level, Power, Tile,
+};
 use std::fmt;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Cmd {
-    Fill { tile: Tile, x: i32, y: i32, w: i32, h: i32 },
-    Place { kind: Kind, x: i32, y: i32 },
-    Remove { x: i32, y: i32 },
+    Fill {
+        tile: Tile,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+    },
+    /// Doors take a letter: the one given, or the next one free.
+    Place {
+        kind: Kind,
+        x: i32,
+        y: i32,
+        letter: Option<char>,
+    },
+    Remove {
+        x: i32,
+        y: i32,
+    },
     Name(String),
     Biome(Biome),
-    Resize { w: i32, h: i32 },
+    Ghost(Power),
+    Resize {
+        w: i32,
+        h: i32,
+    },
 }
 
 impl Cmd {
     pub const HELP: &'static str = "\
 fill TILE X Y [W H]   paint a rectangle of tiles (one tile by default)
 place KIND X Y        stand something on the bottom edge of a cell
+place door X Y [A]    a gateway, lettered a to z (the next free letter by default)
 remove X Y            remove whatever stands in a cell
 name WORDS...         rename the level
 biome BIOME           change the country it lies in
+ghost POWER           what the ghost in its grave has to give
 resize W H            crop or extend right and down";
 
     pub fn parse(line: &str) -> Result<Cmd, String> {
@@ -39,8 +63,11 @@ resize W H            crop or extend right and down";
             }
             "place" => {
                 let kind = words.next().and_then(Kind::from_name).ok_or_else(bad)?;
-                let [x, y] = ints(words).ok_or_else(bad)?;
-                Cmd::Place { kind, x, y }
+                let mut v: Vec<&str> = words.collect();
+                let named = (kind == Kind::Door && v.len() == 3).then(|| v.pop()).flatten();
+                let letter = named.map(|w| letter(w).ok_or_else(bad)).transpose()?;
+                let [x, y] = ints(v.into_iter()).ok_or_else(bad)?;
+                Cmd::Place { kind, x, y, letter }
             }
             "remove" => {
                 let [x, y] = ints(words).ok_or_else(bad)?;
@@ -48,6 +75,7 @@ resize W H            crop or extend right and down";
             }
             "name" => Cmd::Name(words.collect::<Vec<_>>().join(" ")),
             "biome" => Cmd::Biome(words.next().and_then(Biome::from_name).ok_or_else(bad)?),
+            "ghost" => Cmd::Ghost(words.next().and_then(Power::from_name).ok_or_else(bad)?),
             "resize" => {
                 let [w, h] = ints(words).ok_or_else(bad)?;
                 Cmd::Resize { w, h }
@@ -74,13 +102,22 @@ resize W H            crop or extend right and down";
                     }
                 }
             }
-            Cmd::Place { kind, x, y } => {
+            Cmd::Place { kind, x, y, letter } => {
                 if !lv.contains(x, y) {
                     return Err(outside(x, y));
                 }
-                // One thing per cell, and only one spawn per level.
-                lv.entities.retain(|e| (e.x, e.y) != (x, y) && (kind != Kind::Spawn || e.kind != kind));
-                lv.entities.push(Entity { kind, x, y });
+                // One thing per cell, and only one of some things per level.
+                let single = matches!(kind, Kind::Spawn | Kind::Campfire | Kind::Grave);
+                let clash = |e: &Entity| {
+                    (e.x, e.y) == (x, y) || (single && e.kind == kind) || (letter.is_some() && e.letter == letter)
+                };
+                lv.entities.retain(|e| !clash(e));
+                let free = || ('a'..='z').find(|&c| lv.door(c).is_none());
+                let letter = if kind == Kind::Door { letter.or_else(free) } else { None };
+                if kind == Kind::Door && letter.is_none() {
+                    return Err("all 26 doors are in use".into());
+                }
+                lv.entities.push(Entity { kind, x, y, letter });
             }
             Cmd::Remove { x, y } => {
                 let before = lv.entities.len();
@@ -91,6 +128,7 @@ resize W H            crop or extend right and down";
             }
             Cmd::Name(ref n) => lv.name = n.clone(),
             Cmd::Biome(b) => lv.biome = b,
+            Cmd::Ghost(p) => lv.ghost = Some(p),
             Cmd::Resize { w, h } => {
                 let ok = 1..=Level::MAX_SIDE;
                 if !ok.contains(&w) || !ok.contains(&h) {
@@ -108,45 +146,16 @@ impl fmt::Display for Cmd {
         match self {
             Cmd::Fill { tile, x, y, w: 1, h: 1 } => write!(f, "fill {} {x} {y}", tile.name()),
             Cmd::Fill { tile, x, y, w, h } => write!(f, "fill {} {x} {y} {w} {h}", tile.name()),
-            Cmd::Place { kind, x, y } => write!(f, "place {} {x} {y}", kind.name()),
+            Cmd::Place { kind, x, y, letter: Some(c) } => write!(f, "place {} {x} {y} {c}", kind.name()),
+            Cmd::Place { kind, x, y, .. } => write!(f, "place {} {x} {y}", kind.name()),
             Cmd::Remove { x, y } => write!(f, "remove {x} {y}"),
             Cmd::Name(n) => write!(f, "name {n}"),
             Cmd::Biome(b) => write!(f, "biome {}", b.name()),
+            Cmd::Ghost(p) => write!(f, "ghost {}", p.name()),
             Cmd::Resize { w, h } => write!(f, "resize {w} {h}"),
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prints_what_it_parses() {
-        for line in [
-            "fill ground 1 2 3 4",
-            "fill air 1 2",
-            "place oak 3 4",
-            "remove 3 4",
-            "name A B",
-            "biome swamp",
-            "resize 9 9",
-        ] {
-            assert_eq!(Cmd::parse(line).unwrap().to_string(), line);
-        }
-        assert!(Cmd::parse("fill lava 1 2").is_err());
-        assert!(Cmd::parse("place oak 1").is_err());
-    }
-
-    #[test]
-    fn keeps_one_spawn_and_clips_fills() {
-        let mut lv = Level::new("t", 4, 4);
-        for line in ["place spawn 0 0", "place spawn 2 2", "fill ground -1 3 99 1"] {
-            Cmd::parse(line).unwrap().apply(&mut lv).unwrap();
-        }
-        assert_eq!(lv.spawn(), Some((2, 2)));
-        assert_eq!(lv.entities.len(), 1);
-        assert!((0..4).all(|x| lv.solid(x, 3)));
-        assert!(Cmd::parse("fill ground 4 0").unwrap().apply(&mut lv).is_err());
-    }
-}
+mod tests;

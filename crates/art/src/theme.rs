@@ -15,6 +15,8 @@ pub struct Theme {
     pub stones: u32,
     /// How far roots and moss hang from an overhang, in pixels.
     pub drape: u32,
+    /// Overhangs carry icicles in place of roots.
+    pub ice: bool,
     /// Petal, petal in shade and heart, for each flower.
     pub blooms: [[Rgba; 3]; 6],
 }
@@ -31,6 +33,7 @@ const MEADOW_THEME: Theme = Theme {
     deep: DEEP,
     stones: 7,
     drape: 9,
+    ice: false,
     blooms: [
         bloom(0xfffbef, 0xd9d8e6, 0xf6c445),
         bloom(0xf2604a, 0xb8324a, 0x3a1c2c),
@@ -49,6 +52,7 @@ const SWAMP_THEME: Theme = Theme {
     deep: hex(0x10161c),
     stones: 13,
     drape: 22,
+    ice: false,
     blooms: [
         bloom(0xf4f3dc, 0xb9c4b4, 0xd8c65a),
         bloom(0xe8b0c8, 0xa8709a, 0xf6eab0),
@@ -59,9 +63,30 @@ const SWAMP_THEME: Theme = Theme {
     ],
 };
 
+const FJORD_THEME: Theme = Theme {
+    turf: &SNOW,
+    earth: &SLATE,
+    rock: &GNEISS,
+    wood: &TAR,
+    deep: hex(0x0b0e1e),
+    stones: 4,
+    drape: 15,
+    ice: true,
+    // Heather that kept its colour, frost flowers, and a little cotton grass.
+    blooms: [
+        bloom(0xf6fbff, 0xb4cbe6, 0xdff3ff),
+        bloom(0xd9a0e0, 0x9563b4, 0xf6e2ff),
+        bloom(0xc08ade, 0x7a52a8, 0xf0d8ff),
+        bloom(0xf4ecd2, 0xc0b49c, 0xe0c070),
+        bloom(0xe0b4e8, 0xa070bc, 0xfff0ff),
+        bloom(0xb87ad2, 0x70489c, 0xf0d0ff),
+    ],
+};
+
 pub fn theme(b: Biome) -> &'static Theme {
     match b {
         Biome::Meadow => &MEADOW_THEME,
         Biome::Swamp => &SWAMP_THEME,
+        Biome::Fjord => &FJORD_THEME,
     }
 }

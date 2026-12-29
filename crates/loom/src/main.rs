@@ -2,6 +2,7 @@
 //! scripts and people who prefer typing. Both make the same edits.
 
 mod cli;
+mod passages;
 mod picture;
 mod report;
 mod window;

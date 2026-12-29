@@ -44,34 +44,61 @@ pub const GOLD: [Rgba; 3] = [hex(0xa8663a), hex(0xe5a94a), hex(0xffe08a)];
 pub const LIGHT: Rgba = hex(0xffe9a8);
 pub const RUNE: [Rgba; 2] = [hex(0x5fd0c0), hex(0xd2fff0)];
 
-// The swamp: the sun going down behind mist. Shadows lean teal, light leans
+// The swamp: the last of the sun behind mist. Shadows lean teal, light leans
 // old gold, and anything uncanny is pale mint.
 
 pub const DUSK: [Rgba; 10] = [
-    hex(0x1f3a48),
-    hex(0x294a55),
-    hex(0x365d62),
-    hex(0x47726d),
-    hex(0x5d8877),
-    hex(0x789e80),
-    hex(0x98b288),
-    hex(0xb9c48e),
-    hex(0xd6d093),
-    hex(0xe9d894),
+    hex(0x162d3c),
+    hex(0x1e3a47),
+    hex(0x274951),
+    hex(0x33595a),
+    hex(0x436a63),
+    hex(0x567b6a),
+    hex(0x6d8b71),
+    hex(0x859976),
+    hex(0x9aa27a),
+    hex(0xa8a87b),
 ];
-pub const FOG: Rgba = hex(0xaabf98);
+pub const FOG: Rgba = hex(0x77937a);
 pub const MIRE_LEAF: [Rgba; 7] =
-    [hex(0x10252b), hex(0x17363a), hex(0x204a45), hex(0x32624b), hex(0x527c4f), hex(0x82995a), hex(0xbdbd74)];
-pub const DRAPE: [Rgba; 5] = [hex(0x2c4a47), hex(0x456358), hex(0x67816a), hex(0x92a37c), hex(0xc2c494)];
+    [hex(0x0d2128), hex(0x133035), hex(0x1b413f), hex(0x2a5645), hex(0x456d49), hex(0x6d8753), hex(0x9fa66b)];
+pub const DRAPE: [Rgba; 5] = [hex(0x213d3c), hex(0x34514b), hex(0x4e6a5a), hex(0x6f8669), hex(0x93a17e)];
 pub const MOSS: [Rgba; 7] =
-    [hex(0x122b2f), hex(0x1b413c), hex(0x2a5b43), hex(0x44764a), hex(0x6b9250), hex(0x9cae5c), hex(0xd3cf7e)];
-pub const PEAT: [Rgba; 6] = [hex(0x16171f), hex(0x24232b), hex(0x373135), hex(0x4d423d), hex(0x675645), hex(0x847050)];
+    [hex(0x0f262b), hex(0x173a37), hex(0x24513e), hex(0x3a6944), hex(0x5c824a), hex(0x869b55), hex(0xb5b874)];
+pub const PEAT: [Rgba; 6] = [hex(0x13141c), hex(0x1f1e27), hex(0x2f2a30), hex(0x423937), hex(0x594a3e), hex(0x726048)];
 pub const MIRE_ROCK: [Rgba; 6] =
-    [hex(0x1e2a33), hex(0x31424a), hex(0x4a5e5e), hex(0x687c71), hex(0x8c9b83), hex(0xb7bf98)];
+    [hex(0x19252e), hex(0x293943), hex(0x3e5255), hex(0x576c66), hex(0x768776), hex(0x9aa689)];
 pub const MIRE_BARK: [Rgba; 6] =
-    [hex(0x1a1a24), hex(0x2c2a33), hex(0x443d40), hex(0x62564e), hex(0x85755d), hex(0xad9a72)];
-pub const MURK: [Rgba; 6] = [hex(0x0f1c20), hex(0x182a2a), hex(0x253b33), hex(0x3b5340), hex(0x647a4d), hex(0xb9bd76)];
+    [hex(0x161620), hex(0x25242d), hex(0x393439), hex(0x524945), hex(0x706353), hex(0x918365)];
+pub const MURK: [Rgba; 6] = [hex(0x0b161c), hex(0x122224), hex(0x1c2f2c), hex(0x2d4237), hex(0x4c6242), hex(0x8d9765)];
 pub const WISP: [Rgba; 4] = [hex(0x2f9a96), hex(0x62dcc0), hex(0xaaffd6), hex(0xf2fff2)];
 /// Marsh gas burns blue at the foot and gold at the tip.
 pub const GASFIRE: [Rgba; 4] = [hex(0x2c50b8), hex(0x3f86e0), hex(0x7cc4f2), hex(0xd2f2ff)];
 pub const FLAME: [Rgba; 5] = [hex(0xa83a34), hex(0xe2683a), hex(0xf9a03f), hex(0xffd560), hex(0xfff6c4)];
+
+// The fjord: a clear winter night. Shadows lean indigo, light is the cold
+// green of the sky, and every window is warm.
+
+pub const NIGHT: [Rgba; 9] = [
+    hex(0x0a0d2b),
+    hex(0x0e143a),
+    hex(0x131e4a),
+    hex(0x192c5a),
+    hex(0x203d69),
+    hex(0x2a5277),
+    hex(0x3a6a85),
+    hex(0x528692),
+    hex(0x77a59f),
+];
+/// From the sharp lower hem of the lights up to where they fade out.
+pub const AURORA: [Rgba; 7] =
+    [hex(0xe4ffc8), hex(0x9dffae), hex(0x55f0a0), hex(0x35cfae), hex(0x3f95c4), hex(0x7a62cc), hex(0xb25cc4)];
+pub const CRAG: [Rgba; 5] = [hex(0x141b3d), hex(0x1f2c54), hex(0x30446e), hex(0x486289), hex(0x6985a4)];
+pub const SNOW: [Rgba; 7] =
+    [hex(0x2a3a72), hex(0x446099), hex(0x6d8fc0), hex(0x9dbcdb), hex(0xc6ddec), hex(0xe5f2f6), hex(0xffffff)];
+pub const SLATE: [Rgba; 6] = [hex(0x151a30), hex(0x222944), hex(0x343d59), hex(0x4a546e), hex(0x646f85), hex(0x87919f)];
+pub const GNEISS: [Rgba; 6] =
+    [hex(0x232a42), hex(0x3a4560), hex(0x58657e), hex(0x7b889b), hex(0xa3aeb8), hex(0xcfd6d8)];
+pub const SPRUCE: [Rgba; 5] = [hex(0x0b1a2c), hex(0x112a3a), hex(0x1a3f47), hex(0x28574f), hex(0x41745c)];
+pub const TAR: [Rgba; 6] = [hex(0x16111d), hex(0x2a1d29), hex(0x452e2f), hex(0x654635), hex(0x8a6540), hex(0xb48f5c)];
+pub const COLD: [Rgba; 6] = [hex(0x0b1533), hex(0x122549), hex(0x1b3a60), hex(0x2a5a78), hex(0x4f9a98), hex(0xc4f5da)];

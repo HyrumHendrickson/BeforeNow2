@@ -1,5 +1,5 @@
 use crate::{body, gas, tune::*};
-use world::{Level, TILE};
+use world::{Level, Powers, TILE};
 
 /// What the player is holding down this step.
 #[derive(Clone, Copy, Default, Debug)]
@@ -8,6 +8,11 @@ pub struct Input {
     pub axis: f32,
     pub jump: bool,
     pub down: bool,
+    /// Use whatever is in hand.
+    pub act: bool,
+    /// Speak, light, rest: whatever is close by.
+    pub talk: bool,
+    pub dash: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -29,12 +34,27 @@ pub struct Hero {
     pub wet: bool,
     /// Seconds since last breaking the surface of water.
     pub splash: f32,
+    pub powers: Powers,
+    /// Seconds of dash left to run.
+    pub dashing: f32,
+    /// Which side the hero clings to: -1, 1, or 0 for neither.
+    pub cling: f32,
+    /// Seconds since the second jump, and since last being hurt.
+    pub leapt: f32,
+    pub hurt: f32,
     safe: (f32, f32),
     held: bool,
     rising: bool,
     coyote: f32,
     buffer: f32,
     drop: f32,
+    dash_held: bool,
+    dash_rest: f32,
+    /// Whether the dash and second jump are still to be had in this flight.
+    fresh: (bool, bool),
+    /// The last wall touched, and how long it can still be sprung from.
+    grip: (f32, f32),
+    lock: f32,
 }
 
 fn approach(v: f32, to: f32, by: f32) -> f32 {
@@ -62,12 +82,22 @@ impl Hero {
             clock: 0.0,
             wet: false,
             splash: 9.0,
+            powers: Powers::default(),
+            dashing: 0.0,
+            cling: 0.0,
+            leapt: 9.0,
+            hurt: 9.0,
             safe: (x, y),
             held: false,
             rising: false,
             coyote: 0.0,
             buffer: 0.0,
             drop: 0.0,
+            dash_held: false,
+            dash_rest: 0.0,
+            fresh: (true, true),
+            grip: (0.0, 0.0),
+            lock: 0.0,
         }
     }
 
@@ -81,11 +111,17 @@ impl Hero {
         self.clock += DT;
         self.soak(lv);
         self.tick_timers(inp);
-        self.run(inp.axis);
-        self.jump(inp);
-        self.fall(inp.jump);
+        self.start_dash(inp);
+        if self.dashing > 0.0 {
+            self.dash();
+        } else {
+            self.run(inp.axis);
+            self.jump(inp);
+            self.fall(inp.jump);
+            self.hold_wall(lv, inp.axis);
+        }
         self.travel(lv);
-        self.held = inp.jump;
+        (self.held, self.dash_held) = (inp.jump, inp.dash);
         let hurt = body::pricked(lv, self.x, self.y) || gas::burnt(lv, self.x, self.y, self.clock);
         if hurt || self.y > (lv.h * TILE + 48) as f32 {
             self.retreat();
@@ -103,9 +139,18 @@ impl Hero {
         self.buffer = if inp.jump && !self.held { BUFFER } else { self.buffer - DT };
         self.drop -= DT;
         self.landed += DT;
+        self.leapt += DT;
+        self.hurt += DT;
+        self.dash_rest -= DT;
+        self.lock -= DT;
+        self.grip.1 -= DT;
+        if self.grounded || self.wet {
+            self.fresh = (true, true);
+        }
     }
 
     fn run(&mut self, axis: f32) {
+        let axis = if self.lock > 0.0 { self.facing } else { axis };
         let want = axis.clamp(-1.0, 1.0) * RUN * if self.wet { WET_RUN } else { 1.0 };
         let braking = want == 0.0 || want * self.vx < 0.0;
         let rate = match (self.grounded, braking) {
@@ -118,21 +163,6 @@ impl Hero {
         if axis != 0.0 {
             self.facing = axis.signum();
         }
-    }
-
-    fn jump(&mut self, inp: Input) {
-        if self.buffer <= 0.0 || self.coyote <= 0.0 {
-            return;
-        }
-        self.buffer = 0.0;
-        self.coyote = 0.0;
-        if inp.down {
-            self.drop = DROP;
-        } else {
-            self.vy = -JUMP_SPEED * if self.wet { WET_JUMP } else { 1.0 };
-            self.rising = true;
-        }
-        self.grounded = false;
     }
 
     fn fall(&mut self, holding: bool) {
@@ -168,6 +198,7 @@ impl Hero {
             self.vy = 0.0;
             self.rising = false;
             self.grounded = true;
+            self.cling = 0.0;
             if !was {
                 self.landed = 0.0;
             }
@@ -200,13 +231,27 @@ impl Hero {
     }
 
     fn retreat(&mut self) {
-        let falls = self.falls + 1;
-        let (safe, facing, clock) = (self.safe, self.facing, self.clock);
-        *self = Hero { x: safe.0, y: safe.1, falls, facing, safe, clock, ..Hero::at_cell(0, 0) };
-        // Ignore a jump key still held from before the fall.
-        self.held = true;
+        self.wake_at(self.safe.0, self.safe.1);
+        self.falls += 1;
+        self.hurt = 0.0;
+    }
+
+    /// Standing still somewhere new, with nothing left over from before but
+    /// what the hero is: their powers, their count of falls and their clock.
+    pub fn wake_at(&mut self, x: f32, y: f32) {
+        let fresh = Hero::at_cell(0, 0);
+        let (falls, facing, clock, powers) = (self.falls, self.facing, self.clock, self.powers);
+        *self = Hero { x, y, safe: (x, y), falls, facing, clock, powers, ..fresh };
+        self.settle();
+    }
+
+    /// Ignores keys still held from before, until they are pressed again.
+    pub fn settle(&mut self) {
+        (self.held, self.dash_held) = (true, true);
     }
 }
+
+mod gifts;
 
 #[cfg(test)]
 mod tests;

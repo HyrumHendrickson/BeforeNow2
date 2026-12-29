@@ -21,10 +21,11 @@ fn window() -> Conf {
     }
 }
 
-fn given() -> Result<Option<Level>, String> {
+fn given() -> Result<Option<(String, Level)>, String> {
     let Some(path) = std::env::args().nth(1) else { return Ok(None) };
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-    Level::parse(&text).map(Some).map_err(|e| format!("{path}: {e}"))
+    let room = std::path::Path::new(&path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    Level::parse(&text).map(|lv| Some((room, lv))).map_err(|e| format!("{path}: {e}"))
 }
 
 #[macroquad::main(window)]

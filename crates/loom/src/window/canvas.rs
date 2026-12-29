@@ -2,10 +2,13 @@ use super::{
     editor::{Editor, Tool},
     BAR, PANEL,
 };
-use art::scene::{compose, Cast, View};
+use art::{
+    palette as pal,
+    scene::{compose, Cast, View},
+};
 use macroquad::prelude::*;
 use sim::Wisp;
-use stage::keys;
+use stage::{color, keys};
 use world::{Cmd, Kind, Tile, TILE};
 
 const T: f32 = TILE as f32;
@@ -92,7 +95,7 @@ fn touch(ed: &mut Editor, (x, y): (i32, i32), erase: bool) {
         return;
     }
     match ed.tool {
-        Tool::Thing(kind) if !erase => ed.apply(Cmd::Place { kind, x, y }),
+        Tool::Thing(kind) if !erase => ed.apply(Cmd::Place { kind, x, y, letter: None }),
         Tool::Tile(tile) if !erase && tile != Tile::Air => ed.apply(Cmd::Fill { tile, x, y, w: 1, h: 1 }),
         _ if ed.lv.entities.iter().any(|e| (e.x, e.y) == (x, y)) => ed.apply(Cmd::Remove { x, y }),
         _ => ed.apply(Cmd::Fill { tile: Tile::Air, x, y, w: 1, h: 1 }),
@@ -103,20 +106,23 @@ pub fn draw(ed: &mut Editor) {
     let (sw, sh) = (screen_width() - PANEL, screen_height() - BAR);
     let (w, h) = ((sw / ed.scale).ceil().max(1.0) as i32, (sh / ed.scale).ceil().max(1.0) as i32);
     let (mut hero, mut time) = (None, get_time() as f32);
-    let mut wisps = Wisp::all(&ed.lv);
+    let (mut wisps, mut journey) = (Wisp::all(&ed.lv), None);
+    let doors: Vec<char> = ed.lv.doors().map(|d| d.0).collect();
     if let Some(play) = &mut ed.play {
         play.update(&ed.lv, keys(), get_frame_time());
         let (x, y) = play.corner(&ed.lv, w, h);
         ed.cam = vec2(x as f32, y as f32);
-        time = play.hero.clock;
-        wisps.clone_from(&play.wisps);
+        time = play.journey.hero.clock;
+        wisps.clone_from(&play.journey.wisps);
+        journey = Some(play.journey.clone());
         hero = Some(play.shown());
     } else if let Some((x, y)) = ed.lv.spawn() {
         hero = Some(sim::Hero::at_cell(x, y));
     }
     ed.screen.sync(&ed.terrain);
     let view = View { x: ed.cam.x.floor() as i32, y: ed.cam.y.floor() as i32, w, h, time, calm: false };
-    let blits = compose(&ed.art, &ed.terrain, &ed.lv, view, Cast { hero: hero.as_ref(), wisps: &wisps });
+    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: journey.as_ref(), open: &doors };
+    let blits = compose(&ed.art, &ed.terrain, &ed.lv, view, cast);
     ed.screen.show(&blits, w, h, PANEL, 0.0, ed.scale);
     if ed.play.is_none() {
         overlay(ed, sw, sh);
@@ -152,6 +158,11 @@ fn overlay(ed: &Editor, sw: f32, sh: f32) {
     for &(x, y, w) in &ed.missed {
         let p = at(x, y);
         draw_rectangle(p.x, p.y, w as f32 * size, size, Color::new(0.95, 0.15, 0.25, 0.35));
+    }
+    for (c, x, y) in ed.lv.doors() {
+        let p = at(x, y - 6);
+        draw_circle(p.x + size / 2.0, p.y + size / 2.0, 13.0, color(pal::INK));
+        draw_text(c.to_string(), p.x + size / 2.0 - 5.0, p.y + size / 2.0 + 6.0, 24.0, color(pal::GOLD[2]));
     }
     if ed.lv.spawn().is_none() && ed.tool != Tool::Thing(Kind::Spawn) {
         draw_text("this level has no spawn yet", PANEL + 16.0, 28.0, 22.0, RED);

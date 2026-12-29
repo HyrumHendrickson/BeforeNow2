@@ -19,12 +19,20 @@ const DIVE: i32 = FALL + 1;
 const LAND: i32 = DIVE + 1;
 const SKID: i32 = LAND + 1;
 const BLINK: i32 = SKID + 1;
-const FRAMES: i32 = BLINK + 1;
+const DASH: i32 = BLINK + 1;
+const CLING: i32 = DASH + 1;
+const FRAMES: i32 = CLING + 1;
 /// Pixels of ground covered by one full run cycle.
 const CYCLE: f32 = 58.0;
 
 /// Picks the frame that suits what the hero is doing.
 pub fn frame(h: &sim::Hero, time: f32) -> i32 {
+    if h.dashing > 0.0 {
+        return DASH;
+    }
+    if h.cling != 0.0 {
+        return CLING;
+    }
     if !h.grounded {
         return match h.vy {
             v if v < -110.0 => RISE,
@@ -89,6 +97,8 @@ fn pose(f: i32) -> Pose {
         DIVE => Pose { lean: 0.6, drop: 0.0, trail: 4.0, lift: 8.0, feet: [(-3.5, -1.5), (4.0, -3.0)], ..still },
         LAND => Pose { lean: 0.8, drop: 4.0, trail: -1.0, lift: 1.0, feet: [(-5.5, 0.0), (5.5, 0.0)], open: false },
         SKID => Pose { lean: -3.0, drop: 1.5, trail: -4.5, lift: 1.5, feet: [(-3.0, 0.0), (8.0, 0.0)], ..still },
+        DASH => Pose { lean: 6.5, drop: 3.0, trail: 10.0, lift: 7.0, feet: [(-9.0, -5.0), (-4.0, -2.0)], ..still },
+        CLING => Pose { lean: 2.4, drop: 0.0, trail: 1.0, lift: 4.0, feet: [(5.0, -8.0), (6.0, -1.0)], ..still },
         _ => Pose { drop: 0.5, trail: 0.8, open: false, ..still },
     }
 }

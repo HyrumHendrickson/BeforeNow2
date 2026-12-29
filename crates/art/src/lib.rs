@@ -6,7 +6,12 @@
 //! Both show exactly the same pixels.
 
 pub mod color;
+mod fjord;
+mod fjord_sky;
 mod foliage;
+mod gear;
+mod ghost;
+mod grave;
 mod ground;
 mod hero;
 mod hut;
@@ -17,16 +22,20 @@ mod mire;
 mod mire_sky;
 mod nature;
 mod noise;
+mod norse;
 pub mod palette;
 mod props;
+mod relics;
 pub mod scene;
 mod shape;
 mod sheet;
 mod sky;
 pub mod soft;
+mod stavkirke;
 mod terrain;
 mod theme;
 
+pub use gear::ICON;
 pub use image::Image;
 pub use sheet::{Art, Id};
 pub use terrain::{Terrain, CHUNK};

@@ -2,18 +2,32 @@
 
 use crate::room::Room;
 use crate::settings::Settings;
-use art::{palette as pal, Art, Id};
+use art::{palette as pal, Art};
 use macroquad::prelude::*;
-use sim::Input;
-use stage::{color, keys, pressed, shelf, Book, Card, Pad, Pick, Picker, Play, Screen, Ui};
-use world::Level;
+use sim::{Event, Input, Journey};
+use stage::{keys, load_links, shelf, Book, Nav, Pad, Picker, Screen, Ui};
+use world::{End, Level, Links};
+
+mod camp;
+mod hud;
+mod journeys;
+mod menus;
 
 enum Mode {
     Title,
-    Settings { paused: bool },
-    Worlds,
+    Settings {
+        paused: bool,
+    },
+    /// The journeys kept, what to do with one, and whether to lose it.
+    Journeys,
+    Journey(usize),
+    Erase(usize),
     Playing,
     Paused,
+    /// By a fire, choosing what to carry.
+    Camp,
+    /// Listening to a ghost, and how far they have got.
+    Talk(usize),
 }
 
 pub struct App {
@@ -24,24 +38,32 @@ pub struct App {
     set: Settings,
     room: Room,
     books: Vec<Book>,
+    links: Links,
     picker: Picker,
     mode: Mode,
+    /// Which journey is being played. A level given by name keeps none.
+    slot: Option<usize>,
     /// The current row of whichever list is up.
     row: usize,
     /// Darkness left over from changing screens, 1 to 0.
     fade: f32,
     walked: f32,
+    /// A line of news, and the seconds it has left.
+    news: (String, f32),
     pub quit: bool,
 }
 
 impl App {
     /// Starts at the title, or straight in a level if given one.
-    pub fn new(given: Option<Level>) -> App {
+    pub fn new(given: Option<(String, Level)>) -> App {
         let art = Art::paint();
         let (mut screen, set, books) = (Screen::new(&art), Settings::load(), shelf());
         let mode = if given.is_some() { Mode::Playing } else { Mode::Title };
-        let first = given.or_else(|| books.iter().find_map(|b| b.level.clone().ok()));
-        let room = Room::open(first.unwrap_or_else(|| Level::new("nowhere", 60, 30)), &mut screen);
+        let first = given.or_else(|| books.iter().find_map(|b| Some((b.room().to_string(), b.level.clone().ok()?))));
+        let (name, lv) = first.unwrap_or_else(|| ("nowhere".into(), Level::new("nowhere", 60, 30)));
+        let (links, news) = load_links().map_or_else(|e| (Links::default(), (e, 8.0)), |l| (l, (String::new(), 0.0)));
+        let journey = Journey::begin(&lv, &name);
+        let room = Room::open(lv, journey, &links, &mut screen);
         if set.fullscreen {
             set_fullscreen(true);
         }
@@ -54,8 +76,11 @@ impl App {
             set,
             room,
             books,
+            links,
+            news,
             picker,
             mode,
+            slot: None,
             row: 0,
             fade: 1.0,
             walked: 0.0,
@@ -63,7 +88,10 @@ impl App {
         }
     }
 
+    /// Changes screen. The press that caused it is spent, so the new screen
+    /// cannot take it as its own and, say, close again at once.
     fn go(&mut self, mode: Mode) {
+        self.ui.nav = Nav::default();
         self.mode = mode;
         self.row = 0;
         self.fade = 0.7;
@@ -76,124 +104,120 @@ impl App {
         if let Mode::Playing = self.mode {
             self.play(fingers, dt);
         }
-        let stroll = matches!(self.mode, Mode::Title | Mode::Worlds | Mode::Settings { paused: false })
-            .then(|| get_time() as f32 + 3.0);
+        let stroll = matches!(
+            self.mode,
+            Mode::Title | Mode::Journeys | Mode::Journey(_) | Mode::Erase(_) | Mode::Settings { paused: false }
+        )
+        .then(|| get_time() as f32 + 3.0);
         self.room.draw(&self.art, &mut self.screen, &self.set, stroll);
         match self.mode {
             Mode::Title => self.title(),
             Mode::Settings { paused } => self.settings(paused),
-            Mode::Worlds => self.worlds(),
+            Mode::Journeys => self.journeys(),
+            Mode::Journey(slot) => self.journey(slot),
+            Mode::Erase(slot) => self.erase(slot),
             Mode::Playing => {
-                self.pad.draw();
+                self.pad.draw(&self.ui, self.room.play.journey.hero.powers.has(world::Power::Dash));
+                self.hud();
+                self.prompt();
                 self.hint();
+                self.tell(dt);
             }
             Mode::Paused => self.pause(),
+            Mode::Camp => self.camp(),
+            Mode::Talk(line) => self.talk(line),
         }
         Ui::shade(self.fade);
         self.fade = (self.fade - dt * 3.0).max(0.0);
     }
 
     fn play(&mut self, fingers: Input, dt: f32) {
-        if pressed(&[KeyCode::Escape]) || self.pad.paused() {
+        if self.ui.nav.pause || self.pad.paused() {
             return self.go(Mode::Paused);
-        }
-        if pressed(&[KeyCode::R]) {
-            self.room.play = Play::new(&self.room.lv);
         }
         let k = keys();
         let input = Input {
             axis: (k.axis + fingers.axis).clamp(-1.0, 1.0),
             jump: k.jump || fingers.jump,
             down: k.down || fingers.down,
+            act: k.act || fingers.act,
+            talk: k.talk || fingers.talk,
+            dash: k.dash || fingers.dash,
         };
         self.room.play.calm = self.set.calm;
-        self.room.play.update(&self.room.lv, input, dt);
-        self.walked += if self.room.play.hero.vx != 0.0 { dt } else { 0.0 };
-    }
-
-    fn title(&mut self) {
-        Ui::shade(0.18);
-        let (u, sw, sh) = (Ui::unit(), screen_width(), screen_height());
-        let logo = self.art.get(Id::Logo);
-        let fit = u.min(sw / logo.w as f32); // The narrowest phones need it a little smaller.
-        let (w, h) = (logo.w as f32 * fit, logo.h as f32 * fit);
-        let y = sh * 0.08;
-        let params = DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() };
-        draw_texture_ex(self.screen.texture(Id::Logo), ((sw - w) / 2.0).round(), y.round(), WHITE, params);
-        let mut items = vec!["play".to_string(), "settings".into()];
-        if cfg!(not(target_arch = "wasm32")) {
-            items.push("quit".into());
+        for event in self.room.play.update(&self.room.lv, input, dt) {
+            self.answer(event);
         }
-        let top = y + h + 16.0 * u;
-        Ui::plate(sw / 2.0, top - 6.0 * u, 150.0 * u, (items.len() as f32 * 25.0 + 14.0) * u);
-        match self.ui.list(&items, &mut self.row, sw / 2.0, top) {
-            Some((0, _)) => self.choose_world(),
-            Some((1, _)) => self.go(Mode::Settings { paused: false }),
-            Some(_) => self.quit = true,
-            None => {}
-        }
+        self.walked += if self.room.play.journey.hero.vx != 0.0 { dt } else { 0.0 };
     }
 
-    /// Looks at the folder afresh, so new levels appear without a restart.
-    fn choose_world(&mut self) {
-        self.books = shelf();
-        self.picker = Picker::new(self.books.iter().map(|b| Card::of(&self.art, b)).collect());
-        self.go(Mode::Worlds);
-    }
-
-    fn worlds(&mut self) {
-        Ui::shade(0.55);
-        match self.picker.show(&self.ui, "choose a world", Some("back")) {
-            Some(Pick::Back) => self.go(Mode::Title),
-            Some(Pick::Card(i)) => {
-                if let Ok(lv) = &self.books[i].level {
-                    self.room = Room::open(lv.clone(), &mut self.screen);
-                    self.walked = 0.0;
-                    self.go(Mode::Playing);
-                }
+    fn answer(&mut self, event: Event) {
+        match event {
+            Event::Door(letter) => self.pass(letter),
+            Event::Fall => {
+                self.wake();
+                self.say("You wake beside the last fire you sat by.");
             }
-            None => {}
-        }
-    }
-
-    fn settings(&mut self, paused: bool) {
-        let rows = self.set.rows();
-        let chosen = self.menu("settings", &rows);
-        let leave = self.ui.nav.back || chosen.is_some_and(|(i, way)| !self.set.turn(i, way));
-        if leave {
-            self.go(if paused { Mode::Paused } else { Mode::Title });
-        }
-    }
-
-    fn pause(&mut self) {
-        let items = ["carry on", "start again", "settings", "other worlds", "title"].map(String::from);
-        let name = self.room.lv.name.clone();
-        match self.menu(&name, &items) {
-            Some((0, _)) => self.mode = Mode::Playing,
-            Some((1, _)) => {
-                self.room.play = Play::new(&self.room.lv);
-                self.go(Mode::Playing);
+            Event::Hurt => self.fade = 0.45,
+            Event::Rest => {
+                self.keep();
+                self.go(Mode::Camp);
+                self.row = self.room.play.journey.held as usize;
             }
-            Some((2, _)) => self.go(Mode::Settings { paused: true }),
-            Some((3, _)) => self.choose_world(),
-            Some(_) => self.go(Mode::Title),
-            None if self.ui.nav.back => self.mode = Mode::Playing,
-            None => {}
+            Event::Speak => self.go(Mode::Talk(0)),
+            Event::CandleLit => self.say("The candle is lit. Any harm will put it out."),
+            Event::FireLit => {
+                self.say("The fire is lit. You can rest here now.");
+                self.keep();
+            }
+            Event::GhostRises => self.say("Something stirs in the grave."),
         }
     }
 
-    fn menu(&mut self, heading: &str, items: &[String]) -> Option<(usize, i32)> {
-        Ui::shade(0.55);
-        let (u, x) = (Ui::unit(), screen_width() / 2.0);
-        let top = (screen_height() - (items.len() as f32 * 25.0 + 50.0) * u) / 2.0;
-        self.ui.centred(heading, x, top + 28.0 * u, 34.0 * u, pal::LIGHT);
-        draw_rectangle(x - 40.0 * u, top + 38.0 * u, 80.0 * u, u, color(pal::GOLD[1]));
-        self.ui.list(items, &mut self.row, x, top + 50.0 * u)
+    fn pass(&mut self, letter: char) {
+        let here = End::new(&self.room.play.journey.room, letter);
+        match self.links.beyond(&here).cloned() {
+            Some(End { room, door }) => self.move_to(&room, |j, lv| j.enter(lv, &room, door)),
+            None => self.say("This gate leads nowhere yet."),
+        }
+    }
+
+    fn wake(&mut self) {
+        let rest = self.room.play.journey.rest.clone();
+        self.move_to(&rest, |j, lv| j.wake(lv));
+    }
+
+    fn move_to(&mut self, room: &str, arrive: impl Fn(&mut Journey, &Level)) {
+        match self.books.iter().find(|b| b.room() == room).map(|b| b.level.clone()) {
+            Some(Ok(lv)) => {
+                self.room.travel(lv, &self.links, &mut self.screen, arrive);
+                self.fade = 1.0;
+            }
+            _ => self.say(&format!("The room `{room}` cannot be found.")),
+        }
+    }
+
+    fn say(&mut self, text: &str) {
+        self.news = (text.into(), 4.5);
+    }
+
+    /// Back to playing, with every key let go.
+    fn resume(&mut self) {
+        self.room.play.journey.settle();
+        self.go(Mode::Playing);
+    }
+
+    /// Steps into the game with a journey, new or taken up again.
+    fn set_out(&mut self, lv: Level, journey: Journey) {
+        self.room = Room::open(lv, journey, &self.links, &mut self.screen);
+        self.walked = 0.0;
+        self.go(Mode::Playing);
     }
 
     /// The controls, until the player has found their feet.
     fn hint(&self) {
-        let text = "arrows to walk    space to jump, hold to jump higher    down + space to drop    esc for the menu";
+        let text =
+            "arrows to walk    space to jump    X to use what you hold    E to talk, light and rest    esc to pause";
         let (u, a) = (Ui::unit(), (2.0 - self.walked).clamp(0.0, 1.0));
         let size = (15.0 * u).min(screen_width() / 32.0);
         if self.set.hints && a > 0.0 && screen_width() > 560.0 {

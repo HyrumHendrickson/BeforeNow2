@@ -1,6 +1,6 @@
-use crate::{picture, report};
+use crate::{passages, picture, report};
 use std::io::Read;
-use world::{Biome, Cmd, Kind, Level, Tile};
+use world::{Biome, Cmd, End, Kind, Level, Power, Tile};
 
 const HELP: &str = "\
 loom - the Before Now 2 level editor
@@ -15,6 +15,9 @@ loom - the Before Now 2 level editor
   loom run FILE < SCRIPT            make many edits, all or none
   loom render FILE OUT.png [X Y W H] [grid]
                                     paint it exactly as the game would
+  loom rooms                        where every door leads, and what is amiss
+  loom link ROOM DOOR ROOM DOOR     join two doors, as in: loom link meadow b fen a
+  loom unlink ROOM DOOR             close a passage
   loom sprites OUT.png              paint every sprite on one sheet
 
 Edits:
@@ -56,7 +59,9 @@ pub fn run(args: &[&str]) -> Result<(), String> {
         }
         ["show", path, area @ ..] => print!("{}", report::map(&load(path)?, rect(area)?)),
         ["check", path] => {
-            let found = report::check(&load(path)?);
+            let lv = load(path)?;
+            report::gated(&lv).iter().for_each(|g| println!("note: {g}"));
+            let found = report::check(&lv);
             found.iter().for_each(|f| println!("{f}"));
             if !found.is_empty() {
                 return Err(format!("{} to fix", found.len()));
@@ -75,6 +80,26 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             picture::level(&load(path)?, area, grid, out)?;
             println!("wrote {out}");
         }
+        ["rooms"] => {
+            let (books, links) = (stage::shelf(), stage::load_links()?);
+            passages::describe(&books, &links).iter().for_each(|l| println!("{l}"));
+            let faults = passages::faults(&books, &links);
+            faults.iter().for_each(|f| println!("{f}"));
+            if !faults.is_empty() {
+                return Err(format!("{} to fix", faults.len()));
+            }
+        }
+        ["link", room, door, room2, door2] => {
+            let end = |r: &str, d: &str| End::parse(r, d).ok_or(format!("`{d}` is not a door's letter"));
+            let (a, b) = (end(room, door)?, end(room2, door2)?);
+            println!("{a} - {b}");
+            passages::join(&stage::shelf(), a, b)?;
+        }
+        ["unlink", room, door] => {
+            let end = End::parse(room, door).ok_or(format!("`{door}` is not a door's letter"))?;
+            passages::part(&end)?;
+            println!("closed {end}");
+        }
         ["sprites", out] => {
             picture::sprites(out)?;
             println!("wrote {out}");
@@ -84,6 +109,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             println!("Tiles: {}", Tile::ALL.map(|t| format!("{} `{}`", t.name(), t.glyph())).join(", "));
             println!("Kinds: {}", Kind::ALL.map(Kind::name).join(", "));
             println!("Countries: {}", Biome::ALL.map(Biome::name).join(", "));
+            println!("Powers: {}", Power::ALL.map(Power::name).join(", "));
             println!("Coordinates are tiles from the top left, starting at 0 0.");
         }
         _ => return Err(format!("cannot understand `loom {}`; try `loom help`", args.join(" "))),

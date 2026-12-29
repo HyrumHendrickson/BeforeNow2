@@ -4,11 +4,15 @@
 mod body;
 mod gas;
 mod hero;
+mod journey;
 mod reach;
+mod saved;
 pub mod tune;
 mod wisp;
 
 pub use gas::{gas, vent_surface, Gas};
 pub use hero::{Hero, Input};
+pub use journey::{Event, Item, Journey, Near};
 pub use reach::{unreached, Reach};
+pub use saved::Saved;
 pub use wisp::Wisp;

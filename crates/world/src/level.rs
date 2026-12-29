@@ -1,10 +1,12 @@
-use crate::{Biome, Kind, Tile};
+use crate::{Biome, Kind, Power, Tile};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Entity {
     pub kind: Kind,
     pub x: i32,
     pub y: i32,
+    /// The letter on a door. Nothing else has one.
+    pub letter: Option<char>,
 }
 
 /// A grid of tiles plus the things standing on it. (0, 0) is top left.
@@ -12,6 +14,8 @@ pub struct Entity {
 pub struct Level {
     pub name: String,
     pub biome: Biome,
+    /// What the ghost in this level's grave has to give.
+    pub ghost: Option<Power>,
     pub w: i32,
     pub h: i32,
     tiles: Vec<Tile>,
@@ -26,6 +30,7 @@ impl Level {
         Level {
             name: name.into(),
             biome: Biome::Meadow,
+            ghost: None,
             w,
             h,
             tiles: vec![Tile::Air; (w * h) as usize],
@@ -74,7 +79,20 @@ impl Level {
     }
 
     pub fn spawn(&self) -> Option<(i32, i32)> {
-        self.entities.iter().find(|e| e.kind == Kind::Spawn).map(|e| (e.x, e.y))
+        self.find(Kind::Spawn)
+    }
+
+    /// Where the first thing of this kind stands.
+    pub fn find(&self, kind: Kind) -> Option<(i32, i32)> {
+        self.entities.iter().find(|e| e.kind == kind).map(|e| (e.x, e.y))
+    }
+
+    pub fn doors(&self) -> impl Iterator<Item = (char, i32, i32)> + '_ {
+        self.entities.iter().filter_map(|e| e.letter.map(|c| (c, e.x, e.y)))
+    }
+
+    pub fn door(&self, letter: char) -> Option<(i32, i32)> {
+        self.doors().find(|d| d.0 == letter).map(|(_, x, y)| (x, y))
     }
 
     pub fn resize(&mut self, w: i32, h: i32) {
@@ -85,6 +103,7 @@ impl Level {
             }
         }
         next.biome = self.biome;
+        next.ghost = self.ghost;
         next.entities = self.entities.iter().copied().filter(|e| next.contains(e.x, e.y)).collect();
         *self = next;
     }

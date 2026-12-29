@@ -1,15 +1,24 @@
-use crate::{cli, report};
+use crate::cli;
 use art::{Art, Terrain};
 use macroquad::prelude::*;
-use sim::{unreached, Reach};
+use sim::Journey;
 use stage::{Play, Screen};
 use std::rc::Rc;
-use world::{Biome, Cmd, Kind, Level, Tile, TILE};
+use world::{Biome, Cmd, Kind, Level, Power, Tile, TILE};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tool {
     Tile(Tile),
     Thing(Kind),
+}
+
+mod keys;
+
+/// Where to go from here.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Leave {
+    List,
+    Map,
 }
 
 pub struct Editor {
@@ -29,8 +38,8 @@ pub struct Editor {
     pub message: String,
     pub issues: Vec<String>,
     pub missed: Vec<(i32, i32, i32)>,
-    /// Set to go back to the list of levels.
-    pub leave: bool,
+    /// Set to leave this level.
+    pub leave: Option<Leave>,
     /// The new name, while one is being typed.
     pub typing: Option<String>,
     saved: Level,
@@ -53,7 +62,7 @@ impl Editor {
             play: None,
             drag: None,
             closing: false,
-            leave: false,
+            leave: None,
             typing: None,
             message: "left paints, right erases, shift drags a box, space or middle drags the view".into(),
             issues: vec![],
@@ -154,85 +163,16 @@ impl Editor {
         self.apply(Cmd::Biome(Biome::ALL[(at + 1) % Biome::ALL.len()]));
     }
 
-    /// Letters go into the name until Enter keeps it or Escape forgets it.
-    fn type_name(&mut self, mut name: String) {
-        while let Some(c) = get_char_pressed() {
-            if !c.is_control() && name.chars().count() < 40 {
-                name.push(c);
-            }
-        }
-        if is_key_pressed(KeyCode::Backspace) {
-            name.pop();
-        }
-        if is_key_pressed(KeyCode::Enter) && !name.trim().is_empty() {
-            self.mark();
-            self.apply(Cmd::Name(name.trim().into()));
-        } else if !is_key_pressed(KeyCode::Escape) {
-            self.typing = Some(name);
-        }
+    /// The next thing the ghost here might give.
+    pub fn next_ghost(&mut self) {
+        let at = self.lv.ghost.map_or(0, |p| p as usize + 1);
+        self.mark();
+        self.apply(Cmd::Ghost(Power::ALL[at % Power::ALL.len()]));
     }
 
     pub fn toggle_play(&mut self) {
         self.drag = None;
-        self.play = if self.play.is_some() { None } else { Some(Play::new(&self.lv)) };
-    }
-
-    pub fn keys(&mut self) {
-        // Checking plays thousands of jumps, so wait for a pause in the work.
-        if self.stale.is_some_and(|t| get_time() > t) && self.drag.is_none() {
-            self.stale = None;
-            self.issues = report::check(&self.lv);
-            self.missed = unreached(&self.lv, &Reach::from_spawn(&self.lv));
-        }
-        if let Some(name) = self.typing.take() {
-            return self.type_name(name);
-        }
-        if is_key_pressed(KeyCode::P) || (self.play.is_some() && is_key_pressed(KeyCode::Escape)) {
-            return self.toggle_play();
-        }
-        if self.play.is_some() {
-            return;
-        }
-        let ctrl = [KeyCode::LeftControl, KeyCode::RightControl, KeyCode::LeftSuper, KeyCode::RightSuper]
-            .iter()
-            .any(|&k| is_key_down(k));
-        if ctrl {
-            let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
-            if is_key_pressed(KeyCode::S) {
-                self.save();
-            } else if is_key_pressed(KeyCode::Y) || (shift && is_key_pressed(KeyCode::Z)) {
-                self.step_back(true);
-            } else if is_key_pressed(KeyCode::Z) {
-                self.step_back(false);
-            }
-            return;
-        }
-        if is_key_pressed(KeyCode::Escape) {
-            self.leave = true;
-        }
-        if is_key_pressed(KeyCode::B) {
-            self.next_biome();
-        }
-        if is_key_pressed(KeyCode::N) {
-            while get_char_pressed().is_some() {}
-            self.typing = Some(self.lv.name.clone());
-        }
-        if is_key_pressed(KeyCode::G) {
-            self.grid = !self.grid;
-        }
-        for (key, tile) in [KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4, KeyCode::Key5]
-            .into_iter()
-            .zip([Tile::Ground, Tile::Plank, Tile::Thorn, Tile::Water, Tile::Air])
-        {
-            if is_key_pressed(key) {
-                self.tool = Tool::Tile(tile);
-            }
-        }
-        let held = |a, b| f32::from(is_key_down(a) || is_key_down(b));
-        let pan = vec2(
-            held(KeyCode::Right, KeyCode::D) - held(KeyCode::Left, KeyCode::A),
-            held(KeyCode::Down, KeyCode::S) - held(KeyCode::Up, KeyCode::W),
-        );
-        self.cam += pan * 520.0 * get_frame_time();
+        self.message = "1 2 3 choose an item, T gives every power, X uses, E lights and talks".into();
+        self.play = if self.play.is_some() { None } else { Some(Play::new(Journey::begin(&self.lv, "here"))) };
     }
 }

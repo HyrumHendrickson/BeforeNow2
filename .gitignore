@@ -5,6 +5,7 @@
 
 # Personal
 /settings.txt
+/journey-*.txt
 .DS_Store
 Thumbs.db
 .idea/

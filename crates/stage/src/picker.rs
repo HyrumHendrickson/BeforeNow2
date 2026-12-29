@@ -1,4 +1,4 @@
-//! A wall of framed views to choose a level from.
+//! A wall of framed views to choose from: levels, or journeys.
 
 use crate::{color, Book, Ui};
 use art::{
@@ -8,7 +8,7 @@ use art::{
 };
 use macroquad::prelude::*;
 use sim::{Hero, Wisp};
-use world::{Level, TILE};
+use world::{Kind, Level, TILE};
 
 /// Size of each view, in game pixels.
 const VIEW: (i32, i32) = (224, 126);
@@ -23,24 +23,34 @@ pub struct Card {
 impl Card {
     pub fn of(art: &Art, book: &Book) -> Card {
         match &book.level {
-            Ok(lv) => {
-                Card { title: lv.name.clone(), note: book.file.clone(), view: Some(portrait(art, lv)), broken: false }
-            }
+            Ok(lv) => Card {
+                title: lv.name.clone(),
+                note: book.file.clone(),
+                view: Some(portrait(art, lv, lv.spawn())),
+                broken: false,
+            },
             Err(e) => Card { title: book.file.clone(), note: e.clone(), view: None, broken: true },
         }
     }
+
+    /// The level around its campfire, for a journey resting there.
+    pub fn resting(art: &Art, lv: &Level, title: String, note: String) -> Card {
+        let view = portrait(art, lv, lv.find(Kind::Campfire).map(|(x, y)| (x - 2, y)));
+        Card { title, note, view: Some(view), broken: false }
+    }
 }
 
-/// The level around its spawn, exactly as it will look.
-fn portrait(art: &Art, lv: &Level) -> Texture2D {
+/// The level around one cell, exactly as it will look.
+fn portrait(art: &Art, lv: &Level, at: Option<(i32, i32)>) -> Texture2D {
     let (w, h) = VIEW;
-    let (sx, sy) = lv.spawn().unwrap_or((0, lv.h - 1));
+    let (sx, sy) = at.unwrap_or((0, lv.h - 1));
     let hero = Hero::at_cell(sx, sy);
     let x = (sx * TILE - w / 4).clamp(0, (lv.w * TILE - w).max(0));
     let y = (sy * TILE - h * 3 / 4).clamp(0, (lv.h * TILE - h).max(0));
     let view = View { x, y, w, h, time: 2.0, calm: false };
     let terrain = Terrain::new(lv);
-    let blits = compose(art, &terrain, lv, view, Cast { hero: Some(&hero), wisps: &Wisp::all(lv) });
+    let blits =
+        compose(art, &terrain, lv, view, Cast { hero: Some(&hero), wisps: &Wisp::all(lv), journey: None, open: &[] });
     let img = soft::render(art, &terrain, &blits, w, h);
     let tex = Texture2D::from_rgba8(w as u16, h as u16, &img.bytes());
     tex.set_filter(FilterMode::Nearest);

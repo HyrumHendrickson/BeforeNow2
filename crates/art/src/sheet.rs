@@ -1,6 +1,10 @@
-use crate::palette::{FLAME, WISP};
+use crate::color::hex;
+use crate::palette::{COLD, FLAME, MURK, WISP};
 use crate::theme::theme;
-use crate::{hero, hut, logo, marsh, mire, mire_sky, nature, props, sky, Image};
+use crate::{
+    fjord, fjord_sky, gear, ghost, grave, hero, hut, logo, marsh, mire, mire_sky, nature, norse, props, relics, sky,
+    stavkirke, Image,
+};
 use world::{Biome, Kind};
 
 /// Names for every picture that is not level terrain.
@@ -45,10 +49,35 @@ pub enum Id {
     Ghostlight,
     Firelight,
     Logo,
+    Night,
+    Aurora,
+    FjordPeaks,
+    Cliffs,
+    FarSpruce,
+    NearSpruce,
+    FjordTufts,
+    FjordWater,
+    Floes,
+    Spruce,
+    Cairn,
+    Troll,
+    Stavkirke,
+    Stabbur,
+    Longship,
+    Campfire,
+    CampFlame,
+    Grave,
+    Gate,
+    GateLight,
+    Ghost,
+    Veil,
+    Icons,
+    InHand,
+    Slash,
 }
 
 impl Id {
-    pub const ALL: [Id; 39] = [
+    pub const ALL: [Id; 64] = [
         Id::Sky,
         Id::Clouds,
         Id::Peaks,
@@ -88,6 +117,31 @@ impl Id {
         Id::Ghostlight,
         Id::Firelight,
         Id::Logo,
+        Id::Night,
+        Id::Aurora,
+        Id::FjordPeaks,
+        Id::Cliffs,
+        Id::FarSpruce,
+        Id::NearSpruce,
+        Id::FjordTufts,
+        Id::FjordWater,
+        Id::Floes,
+        Id::Spruce,
+        Id::Cairn,
+        Id::Troll,
+        Id::Stavkirke,
+        Id::Stabbur,
+        Id::Longship,
+        Id::Campfire,
+        Id::CampFlame,
+        Id::Grave,
+        Id::Gate,
+        Id::GateLight,
+        Id::Ghost,
+        Id::Veil,
+        Id::Icons,
+        Id::InHand,
+        Id::Slash,
     ];
 
     /// The picture for something placed in a level. The spawn has none.
@@ -108,6 +162,15 @@ impl Id {
             Kind::Hut => Id::Hut,
             Kind::Wisp => Id::Wisps,
             Kind::Vent => Id::Flames,
+            Kind::Spruce => Id::Spruce,
+            Kind::Stavkirke => Id::Stavkirke,
+            Kind::Stabbur => Id::Stabbur,
+            Kind::Longship => Id::Longship,
+            Kind::Cairn => Id::Cairn,
+            Kind::Troll => Id::Troll,
+            Kind::Campfire => Id::Campfire,
+            Kind::Grave => Id::Grave,
+            Kind::Door => Id::Gate,
         })
     }
 
@@ -119,6 +182,9 @@ impl Id {
             Id::Reeds => (mire::REED_W, 52),
             Id::Wisps => (marsh::WISP_S, marsh::WISP_S),
             Id::Flames => (marsh::FLAME_W, marsh::FLAME_H),
+            Id::Spruce => (fjord::TREE_W, fjord::TREE_H),
+            Id::Grave => (grave::GRAVE_W, grave::GRAVE_H),
+            Id::Gate => (relics::GATE_W, 90),
             _ => return None,
         })
     }
@@ -155,7 +221,7 @@ impl Id {
             Id::Reeds => mire::reeds(),
             Id::Log => mire::log(),
             Id::Hut => hut::hut(),
-            Id::Water => marsh::water(),
+            Id::Water => marsh::water(&MURK),
             Id::Lilies => marsh::lilies(),
             Id::Flames => marsh::flames(),
             Id::Bubbles => marsh::bubbles(),
@@ -164,6 +230,31 @@ impl Id {
             Id::Ghostlight => marsh::halo(WISP[2], WISP[0], 112),
             Id::Firelight => marsh::halo(FLAME[3], FLAME[1], 160),
             Id::Logo => logo::logo(),
+            Id::Night => fjord_sky::night(),
+            Id::Aurora => fjord_sky::aurora(),
+            Id::FjordPeaks => fjord_sky::fjord(),
+            Id::Cliffs => fjord_sky::cliffs(),
+            Id::FarSpruce => fjord_sky::far_spruce(),
+            Id::NearSpruce => fjord_sky::near_spruce(),
+            Id::FjordTufts => nature::tufts(theme(Biome::Fjord)),
+            Id::FjordWater => marsh::water(&COLD),
+            Id::Floes => marsh::floes(),
+            Id::Spruce => fjord::spruces(),
+            Id::Cairn => fjord::cairn(),
+            Id::Troll => fjord::troll(),
+            Id::Stavkirke => stavkirke::stavkirke(),
+            Id::Stabbur => norse::stabbur(),
+            Id::Longship => norse::longship(),
+            Id::Campfire => relics::campfire(),
+            Id::CampFlame => relics::camp_flame(),
+            Id::Grave => grave::graves(),
+            Id::Gate => relics::gates(),
+            Id::GateLight => relics::gate_light(),
+            Id::Ghost => ghost::ghosts(),
+            Id::Veil => Image::from_fn(128, 128, |_, _| hex(0x16204a)),
+            Id::Icons => gear::icons(),
+            Id::InHand => gear::in_hand(),
+            Id::Slash => gear::slashes(),
         }
     }
 }

@@ -14,8 +14,8 @@ pub struct Wisp {
     /// 0 unseen, 1 bright.
     pub glow: f32,
     home: (f32, f32),
-    vx: f32,
-    vy: f32,
+    pub vx: f32,
+    pub vy: f32,
     sulk: f32,
     seed: f32,
 }
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn nobody_ever_gets_close_to_a_light() {
         let mut lv = Level::new("t", 60, 20);
-        lv.entities.push(Entity { kind: Kind::Wisp, x: 30, y: 10 });
+        lv.entities.push(Entity { kind: Kind::Wisp, x: 30, y: 10, letter: None });
         let mut w = Wisp::all(&lv).remove(0);
         let (mut x, mut y, mut seen) = (0.0f32, 160.0f32, 0);
         for i in 0..(60.0 / DT) as i32 {

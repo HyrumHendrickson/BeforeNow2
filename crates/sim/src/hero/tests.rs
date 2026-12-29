@@ -1,4 +1,5 @@
 use super::*;
+use world::Power;
 use world::Tile;
 
 fn field() -> Level {
@@ -16,15 +17,15 @@ fn play(lv: &Level, hero: &mut Hero, inp: Input, secs: f32) -> f32 {
     top
 }
 
-const JUMP: Input = Input { axis: 0.0, jump: true, down: false };
+const JUMP: Input = Input { axis: 0.0, jump: true, down: false, act: false, talk: false, dash: false };
 
 #[test]
-fn full_jump_clears_four_tiles_and_a_tap_does_not() {
+fn full_jump_clears_five_tiles_and_a_tap_does_not() {
     let lv = field();
     let mut a = Hero::at_cell(5, 17);
     let ground = a.y;
     let full = ground - play(&lv, &mut a, JUMP, 1.0);
-    assert!((64.0..80.0).contains(&full), "{full}");
+    assert!((81.0..90.0).contains(&full), "{full}");
     assert!(a.grounded && a.y == ground, "holding jump must not bounce");
     let mut b = Hero::at_cell(5, 17);
     let tap = ground - play(&lv, &mut b, JUMP, 0.05).min(play(&lv, &mut b, Input::default(), 0.5));
@@ -78,17 +79,18 @@ fn water_slows_but_never_traps() {
     let mut h = Hero::at_cell(5, 17);
     play(&lv, &mut h, Input { axis: 1.0, ..Default::default() }, 1.0);
     assert!(h.wet && h.vx < RUN * 0.7);
+    let mut top = h.y;
     for _ in 0..6 {
-        play(&lv, &mut h, JUMP, 0.3);
+        top = top.min(play(&lv, &mut h, JUMP, 0.3));
         play(&lv, &mut h, Input::default(), 0.02);
     }
-    assert!(h.y < 13.0 * 16.0 + 12.0, "kicked up to the surface, not {}", h.y);
+    assert!(top < 13.0 * 16.0, "kicks clear of the water, not only to {top}");
 }
 
 #[test]
 fn marsh_gas_warns_then_burns() {
     let mut lv = field();
-    lv.entities.push(world::Entity { kind: world::Kind::Vent, x: 8, y: 17 });
+    lv.entities.push(world::Entity { kind: world::Kind::Vent, x: 8, y: 17, letter: None });
     let mut h = Hero::at_cell(8, 17);
     let mut warned = false;
     while h.falls == 0 {
@@ -97,4 +99,56 @@ fn marsh_gas_warns_then_burns() {
         assert!(h.clock < 30.0, "it has to burn some time");
     }
     assert!(warned);
+}
+
+const GO: Input = Input { axis: 1.0, jump: false, ..JUMP };
+
+fn gifted(x: i32, power: Power) -> Hero {
+    let mut h = Hero::at_cell(x, 17);
+    h.powers.give(power);
+    h
+}
+
+#[test]
+fn dash_is_quick_level_and_once_per_flight() {
+    let lv = field();
+    let mut h = gifted(5, Power::Dash);
+    play(&lv, &mut h, JUMP, 0.2);
+    let (x, y) = (h.x, h.y);
+    play(&lv, &mut h, Input { dash: true, ..JUMP }, DASH_TIME);
+    assert!(h.x - x > 55.0 && (h.y - y).abs() < 1.0, "{} {}", h.x - x, h.y - y);
+    play(&lv, &mut h, Input::default(), 0.02);
+    let x = h.x;
+    h.dash_rest = 0.0;
+    play(&lv, &mut h, Input { dash: true, ..Input::default() }, 0.05);
+    assert!(h.x - x < 12.0, "no second dash before landing");
+    let mut plain = Hero::at_cell(5, 17);
+    play(&lv, &mut plain, Input { dash: true, ..Input::default() }, 0.2);
+    assert_eq!(plain.x, 88.0, "nor any without the power");
+}
+
+#[test]
+fn leap_reaches_what_one_jump_cannot() {
+    let lv = field();
+    let height = |mut h: Hero| {
+        let ground = h.y;
+        let a = play(&lv, &mut h, JUMP, 0.36);
+        play(&lv, &mut h, Input::default(), 0.02);
+        ground - a.min(play(&lv, &mut h, JUMP, 0.5))
+    };
+    let (once, twice) = (height(Hero::at_cell(5, 17)), height(gifted(5, Power::Leap)));
+    assert!(once < 90.0 && twice > 140.0, "{once} {twice}");
+}
+
+#[test]
+fn cling_climbs_between_walls() {
+    let mut lv = field();
+    (4..17).for_each(|y| lv.set(10, y, Tile::Ground));
+    let mut h = gifted(9, Power::Cling);
+    play(&lv, &mut h, Input { axis: 1.0, ..JUMP }, 0.5);
+    play(&lv, &mut h, GO, 0.3);
+    assert!(h.cling == 1.0 && h.vy <= CLING_FALL, "slides slowly");
+    let y = h.y;
+    play(&lv, &mut h, Input { axis: 1.0, ..JUMP }, 0.1);
+    assert!(h.vx < 0.0 && h.y < y, "springs up and away");
 }

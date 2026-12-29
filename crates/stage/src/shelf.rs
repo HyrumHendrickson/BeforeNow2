@@ -1,19 +1,29 @@
 //! Finding the levels there are to choose from.
 
 use std::path::PathBuf;
-use world::Level;
+use world::{Level, Links};
 
 /// Carried inside the program, for when there is no folder to look in.
-const BUILT_IN: [(&str, &str); 2] = [
+const BUILT_IN: [(&str, &str); 3] = [
     ("meadow.level", include_str!("../../../levels/meadow.level")),
     ("fen.level", include_str!("../../../levels/fen.level")),
+    ("fjord.level", include_str!("../../../levels/fjord.level")),
 ];
+
+const BUILT_IN_LINKS: &str = include_str!("../../../levels/world.links");
 
 pub struct Book {
     pub file: String,
     pub path: Option<PathBuf>,
     /// A level that cannot be read is still listed, with the reason.
     pub level: Result<Level, String>,
+}
+
+impl Book {
+    /// What passages call this room: its file's name without the ending.
+    pub fn room(&self) -> &str {
+        self.file.trim_end_matches(".level")
+    }
 }
 
 /// The `levels` folder: here, or beside or above the program.
@@ -39,4 +49,20 @@ pub fn shelf() -> Vec<Book> {
     }
     books.sort_by_key(|b| (b.file != "meadow.level", b.file.clone()));
     books
+}
+
+/// How the rooms join. A folder with no such file has rooms standing alone.
+pub fn load_links() -> Result<Links, String> {
+    match levels_dir() {
+        Some(dir) => match std::fs::read_to_string(dir.join(Links::FILE)) {
+            Ok(text) => Links::parse(&text).map_err(|e| format!("{}: {e}", Links::FILE)),
+            Err(_) => Ok(Links::default()),
+        },
+        None => Links::parse(BUILT_IN_LINKS),
+    }
+}
+
+pub fn save_links(links: &Links) -> Result<(), String> {
+    let path = levels_dir().ok_or("there is no levels folder")?.join(Links::FILE);
+    std::fs::write(&path, links.to_text()).map_err(|e| format!("{}: {e}", path.display()))
 }

@@ -11,6 +11,7 @@ pub struct Nav {
     pub dy: i32,
     pub choose: bool,
     pub back: bool,
+    pub pause: bool,
     pub click: bool,
     pub mouse: Vec2,
     /// The pointer moved, so hovering may take over from the keys.
@@ -39,8 +40,9 @@ impl Ui {
         self.nav = Nav {
             dx: way(&[Right, D], &[Left, A]),
             dy: way(&[Down, S], &[Up, W]),
-            choose: pressed(&[Enter, KpEnter, Space, Z]),
+            choose: pressed(&[Enter, KpEnter, Space, Z, E]),
             back: pressed(&[Escape, Backspace]),
+            pause: pressed(&[Escape, P]),
             click: is_mouse_button_pressed(MouseButton::Left),
             // Windows report a first position without anyone touching the mouse.
             moved: mouse != self.mouse && get_time() > 1.0,
@@ -70,6 +72,21 @@ impl Ui {
 
     pub fn centred(&self, text: &str, x: f32, y: f32, size: f32, c: [u8; 4]) {
         self.text(text, x - self.width(text, size) / 2.0, y, size, c);
+    }
+
+    /// Splits text into lines no wider than `room`.
+    pub fn wrap(&self, text: &str, size: f32, room: f32) -> Vec<String> {
+        let mut lines = vec![String::new()];
+        for word in text.split_whitespace() {
+            let line = lines.last_mut().unwrap();
+            let longer = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+            if self.width(&longer, size) <= room || line.is_empty() {
+                *line = longer;
+            } else {
+                lines.push(word.into());
+            }
+        }
+        lines
     }
 
     /// A column of choices around `x`. Returns the one chosen, and the way it

@@ -3,15 +3,17 @@
 
 mod canvas;
 mod editor;
+mod map;
 mod palette;
 mod shelf;
 mod status;
 
 use crate::cli;
 use art::Art;
-use editor::Editor;
+use editor::{Editor, Leave};
 use macroquad::prelude::*;
-use shelf::Shelf;
+use map::{Go, RoomMap};
+use shelf::{Choice, Shelf};
 use std::rc::Rc;
 
 pub const PANEL: f32 = 176.0;
@@ -30,47 +32,65 @@ pub fn open(path: Option<&str>) -> Result<(), String> {
     macroquad::Window::from_config(conf, async move {
         prevent_quit();
         let art = Rc::new(Art::paint());
-        let mut next = first;
+        let mut next = first.map_or(Next::List, |(path, lv)| Next::Edit(path, lv));
         loop {
-            let (path, lv) = match next.take() {
-                Some(level) => level,
-                None => match browse(&art).await {
-                    Some(level) => level,
-                    None => return,
-                },
+            next = match next {
+                Next::List => browse(&art).await,
+                Next::Map => survey(&art).await,
+                Next::Edit(path, lv) => edit(Editor::new(path, lv, art.clone())).await,
+                Next::Quit => return,
             };
-            if edit(Editor::new(path, lv, art.clone())).await {
-                return;
-            }
         }
     });
     Ok(())
 }
 
-/// Waits for a level to be picked. Nothing means the window was closed.
-async fn browse(art: &Art) -> Option<(String, world::Level)> {
-    let mut shelf = Shelf::new(art);
-    loop {
-        if is_quit_requested() {
-            return None;
-        }
-        let picked = shelf.show();
-        next_frame().await;
-        if picked.is_some() {
-            return picked;
-        }
-    }
+/// Which part of the window comes next.
+enum Next {
+    List,
+    Map,
+    Edit(String, world::Level),
+    Quit,
 }
 
-/// Edits one level. Returns true to quit, false to go back to the list.
-async fn edit(mut ed: Editor) -> bool {
+async fn browse(art: &Art) -> Next {
+    let mut shelf = Shelf::new(art);
+    while !is_quit_requested() {
+        let picked = shelf.show();
+        next_frame().await;
+        match picked {
+            Some(Choice::Edit(path, lv)) => return Next::Edit(path, lv),
+            Some(Choice::Map) => return Next::Map,
+            None => {}
+        }
+    }
+    Next::Quit
+}
+
+async fn survey(art: &Art) -> Next {
+    let mut map = RoomMap::new(art);
+    while !is_quit_requested() {
+        let went = map.show();
+        next_frame().await;
+        match went {
+            Some(Go::Back) => return Next::List,
+            Some(Go::Edit(path, lv)) => return Next::Edit(path, lv),
+            None => {}
+        }
+    }
+    Next::Quit
+}
+
+async fn edit(mut ed: Editor) -> Next {
     loop {
         if is_quit_requested() && ed.may_leave() {
-            return true;
+            return Next::Quit;
         }
-        if std::mem::take(&mut ed.leave) && ed.may_leave() {
-            next_frame().await;
-            return false;
+        if let Some(to) = ed.leave.take() {
+            if ed.may_leave() {
+                next_frame().await;
+                return if to == Leave::Map { Next::Map } else { Next::List };
+            }
         }
         ed.keys();
         canvas::mouse(&mut ed);

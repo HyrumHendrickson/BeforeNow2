@@ -49,6 +49,7 @@ Art is the first priority. A feature with placeholder art is not finished.
 | --- | --- | --- | --- |
 | Meadow | late afternoon, clear | blue-violet / gold | butterflies, pollen |
 | Swamp | dusk behind mist | teal / old gold | fireflies, and pale mint for anything uncanny |
+| Fjord | clear winter night | indigo / the green of the northern lights | warm windows, falling snow |
 
 **Light** comes from the upper left, always.
 
@@ -71,10 +72,22 @@ All the numbers live in `crates/sim/src/tune.rs`. Change feel there and nowhere 
 
 - Input answers on the same step. Nothing about movement waits for an animation.
 - Forgive the player: late jumps, early jumps, clipped corners. Hurt boxes are smaller than they look.
-- A full jump rises just over four tiles and crosses about six.
+- A full jump rises just over five tiles and crosses about seven.
 - Hazards warn before they hurt. Marsh gas bubbles and glows for a second and a half before it burns.
 - Water slows but never traps: a kick upwards always works.
 - New abilities must change how old rooms are crossed, not only open doors.
+
+## What the player carries
+
+The rules live in `crates/sim/src/journey.rs`, with tests that play them.
+
+- One item at a time, changed only at a lit fire. The choice should always cost something: with the pipes you cannot fight, with the sword you cannot see.
+- Fire is hope. A lit fire heals, is where the fallen wake, and stays lit.
+- Harm puts the candle out. Never put it out for a reason the player could not see coming.
+- Ghosts are persons, not pick-ups. The player may always say no.
+- A ghost has no face, only two faint lights. It is painted with the wanderer's clean outline and flat steps of colour; soft shading and grit look foreign here.
+- What must outlast the evening goes through `sim::Saved`. A new field in `Journey` that matters to the player needs a line there, and older files must still open.
+- Never take control away: walking breaks off a tune.
 
 ## Combat and puzzles (to come)
 
@@ -115,13 +128,18 @@ loom render FILE out.png 30 15 40 22    #    and at real size, one screen
 
 Coordinates are tiles from the top left, starting at 0 0, and y grows downwards. A floor at row 30 means things stand at row 29. `loom help` lists tiles, kinds and edits.
 
-New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` if it is not a meadow.
+New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` (or `fjord`) if it is not a meadow.
 
 **Things that behave**
+- **Every room needs** one `campfire`, one `grave` with a ghost (`loom do FILE ghost dash`, `leap` or `cling`), and at least one `door`. `loom check` says what is missing, and that all of them can be reached without powers.
+- `door` is a gateway 4 tiles wide and 6 tall, and goes through as soon as it is walked into, so keep it off the main path: at an edge, or on a ledge. Leave three clear tiles beside it to arrive on. Join it with `loom link ROOM DOOR ROOM DOOR`; `loom rooms` shows the whole world.
+- `grave` is a stone 2 tiles wide and wants 3 level tiles. Leave the 8 tiles above it open: the ghost floats there.
+- `campfire`: think of the walk to it. A candle has to get here from the last fire without a scratch, so that walk is the room's first challenge.
 - `vent` stands on the floor of a pool or on land. Its fire is about three tiles tall and rises from the water's surface. Vents in different columns burn at different times. Leave a way past that needs only patience.
 - `wisp` floats anywhere, needs no floor, and flees the hero. Put it where the player will look, over water or beyond a ledge, not where they must go.
 - `cypress` may stand in water. It is 22 tiles tall and up to 11 wide.
 - `hut` has a deck exactly three tiles above its feet. To make it standable, fill planks there, from four tiles left of the hut to four tiles right.
+- `stavkirke` is 13 tiles wide and 17 tall, `longship` 14 by 8, `troll` 9 by 8, `stabbur` 8 by 8, `spruce` up to 15 tall. Give each a level floor and nothing in front of it.
 - Water is painted best in pools two to five tiles deep, one tile below the bank.
 
 **What makes a good room**

@@ -1,7 +1,7 @@
 name Candlewick Fen
 biome swamp
 size 136 40
-at spawn 11 31
+ghost leap
 at hut 21 31
 at lantern 15 31
 at log 27 31
@@ -12,7 +12,6 @@ at reeds 32 34
 at reeds 38 34
 at reeds 43 34
 at reeds 53 34
-at mushroom 56 31
 at cypress 63 28
 at bush 60 28
 at log 67 31
@@ -33,15 +32,18 @@ at wisp 108 23
 at wisp 47 14
 at wisp 123 21
 at cypress 107 31
-at log 113 29
 at cypress 123 26
-at lantern 116 29
 at bush 121 26
-at runestone 132 22
 at reeds 126 26
 at lantern 57 17
 at mushroom 79 15
 at mushroom 82 15
+at spawn 13 31
+at door 9 31 a
+at campfire 57 31
+at grave 114 29
+at runestone 129 22
+at door 133 22 b
 map
 ........................................................................................................................................
 ........................................................................................................................................

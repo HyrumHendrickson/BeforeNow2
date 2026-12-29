@@ -19,8 +19,8 @@ pub struct Pad {
 }
 
 impl Pad {
-    /// Where the buttons are: left, right, down, jump, pause.
-    fn spots() -> [(Vec2, f32); 5] {
+    /// Where the buttons are: left, right, down, jump, pause, use, talk, dash.
+    fn spots() -> [(Vec2, f32); 8] {
         let r = (screen_width().min(screen_height()) * 0.085).clamp(26.0, 46.0);
         let (w, y) = (screen_width(), screen_height() - r * 1.5);
         [
@@ -29,6 +29,9 @@ impl Pad {
             (vec2(w - r * 3.9, y), r),
             (vec2(w - r * 1.5, y), r),
             (vec2(w - r, r), r * 0.6),
+            (vec2(w - r * 1.5, y - r * 2.4), r),
+            (vec2(w - r * 3.9, y - r * 2.4), r),
+            (vec2(w - r * 1.5, y - r * 4.8), r),
         ]
     }
 
@@ -40,7 +43,8 @@ impl Pad {
             let lifted = |p: TouchPhase| matches!(p, TouchPhase::Ended | TouchPhase::Cancelled);
             fingers.iter().any(|t| !lifted(t.phase) && t.position.distance(at) < r * 1.25)
         };
-        Input { axis: f32::from(held(1)) - f32::from(held(0)), down: held(2), jump: held(3) }
+        let axis = f32::from(held(1)) - f32::from(held(0));
+        Input { axis, down: held(2), jump: held(3), act: held(5), talk: held(6), dash: held(7) }
     }
 
     /// Asked of the mouse, which every touch also moves: unlike a touch, its
@@ -50,14 +54,24 @@ impl Pad {
         self.seen && is_mouse_button_pressed(MouseButton::Left) && Vec2::from(mouse_position()).distance(at) < r * 1.6
     }
 
-    pub fn draw(&self) {
+    pub fn seen(&self) -> bool {
+        self.seen
+    }
+
+    /// The dash button only shows once there is a dash.
+    pub fn draw(&self, ui: &Ui, dash: bool) {
         if !self.seen {
             return;
         }
         let cream = color(art::color::fade(pal::LIGHT, 190));
-        for (i, (c, r)) in Pad::spots().into_iter().enumerate() {
+        for (i, (c, r)) in Pad::spots().into_iter().take(if dash { 8 } else { 7 }).enumerate() {
             draw_circle(c.x, c.y, r, color(art::color::fade(pal::DEEP, 110)));
             draw_circle_lines(c.x, c.y, r, 2.0, cream);
+            if i > 4 {
+                let size = (r * 0.62).round();
+                ui.centred(["use", "talk", "dash"][i - 5], c.x, c.y + size * 0.32, size, pal::LIGHT);
+                continue;
+            }
             let (a, s) = (r * 0.42, Ui::unit());
             let arrow = |d: Vec2| {
                 let side = vec2(-d.y, d.x);

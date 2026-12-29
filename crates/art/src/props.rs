@@ -218,11 +218,12 @@ fn thatch(img: &mut Image) {
 }
 
 /// Small drifting things, 8 x 8 each: pollen, spark, two butterfly wingbeats,
-/// a leaf, and a puff of smoke.
+/// a leaf, a puff of smoke, and two sizes of snowflake,
+/// and a grain of wisplight.
 pub const MOTE: i32 = 8;
 
 pub fn motes() -> Image {
-    let mut img = Image::new(MOTE * 6, MOTE);
+    let mut img = Image::new(MOTE * 9, MOTE);
     img.put(3, 3, fade(LIGHT, 220));
     for (x, y, a) in
         [(11, 3, 255), (12, 3, 255), (11, 4, 255), (12, 4, 255), (10, 3, 90), (13, 4, 90), (11, 2, 90), (12, 5, 90)]
@@ -241,5 +242,9 @@ pub fn motes() -> Image {
     img.rect(33, 3, 4, 2, LEAF[5]);
     img.rect(34, 4, 4, 1, LEAF[4]);
     disc(&mut img, 44.0, 4.0, 3.0, fade(hex(0xf4f0ea), 110));
+    img.put(52, 4, SNOW[5]);
+    img.rect(59, 3, 2, 2, SNOW[6]);
+    img.put(61, 4, fade(SNOW[4], 150));
+    img.rect(67, 3, 2, 2, WISP[2]);
     img
 }

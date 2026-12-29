@@ -1,5 +1,5 @@
 use super::{
-    editor::{Editor, Tool},
+    editor::{Editor, Leave, Tool},
     BAR, PANEL,
 };
 use art::{palette as pal, Id};
@@ -10,7 +10,8 @@ use world::{Kind, Tile};
 const CELL: f32 = 76.0;
 /// Buttons shrink so that every one fits, however short the window.
 fn high() -> f32 {
-    ((screen_height() - BAR - 146.0) / 11.0).clamp(34.0, 58.0)
+    let rows = Tile::ALL.len().div_ceil(2) + Kind::ALL.len().div_ceil(2);
+    ((screen_height() - BAR - 184.0) / rows as f32).clamp(30.0, 58.0)
 }
 
 pub fn show(ed: &mut Editor) {
@@ -30,16 +31,21 @@ pub fn show(ed: &mut Editor) {
         thumbnail(ed, k, r);
     }
     let playing = ed.play.is_some();
-    let y = screen_height() - BAR - 80.0;
+    let y = screen_height() - BAR - 118.0;
     let country = format!("{} (B)", ed.lv.biome.name());
-    if action(&country, Rect::new(10.0, y, 76.0, 32.0), pal::EARTH[2]) && !playing {
-        ed.next_biome();
-    }
-    if action("levels", Rect::new(90.0, y, 76.0, 32.0), pal::EARTH[2]) {
-        ed.leave = true;
+    let ghost = format!("{} (T)", ed.lv.ghost.map_or("no ghost", |p| p.name()));
+    let mut four = [&country, &ghost, "map (M)", "levels"].into_iter().enumerate();
+    let place = |i: usize| Rect::new(10.0 + (i % 2) as f32 * 80.0, y + (i / 2) as f32 * 38.0, 76.0, 32.0);
+    let hit = four.by_ref().filter(|&(i, text)| action(text, place(i), pal::EARTH[2])).map(|(i, _)| i).last();
+    match hit {
+        Some(0) if !playing => ed.next_biome(),
+        Some(1) if !playing => ed.next_ghost(),
+        Some(2) => ed.leave = Some(Leave::Map),
+        Some(3) => ed.leave = Some(Leave::List),
+        _ => {}
     }
     let (text, tint) = if playing { ("stop (P)", pal::CLOAK[3]) } else { ("play (P)", pal::GRASS[2]) };
-    if action(text, Rect::new(10.0, y + 38.0, PANEL - 20.0, 34.0), tint) {
+    if action(text, Rect::new(10.0, y + 76.0, PANEL - 20.0, 34.0), tint) {
         ed.toggle_play();
     }
 }

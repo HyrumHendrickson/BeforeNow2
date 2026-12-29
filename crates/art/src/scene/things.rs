@@ -20,13 +20,18 @@ impl Scene<'_> {
                     continue;
                 }
                 let (cx, foot) = (e.x * TILE + TILE / 2, (e.y + 1) * TILE);
-                let mirrored = matches!(e.kind, Kind::Oak | Kind::Birch | Kind::Bush | Kind::Cypress | Kind::Log);
+                let mirrored =
+                    matches!(e.kind, Kind::Oak | Kind::Birch | Kind::Bush | Kind::Cypress | Kind::Log | Kind::Spruce);
                 let flip = mirrored && hash(e.x, e.y, 1) % 2 == 0;
                 let form = match e.kind {
-                    Kind::Cypress => (hash(e.x, e.y, 36) % 3) as i32,
+                    Kind::Cypress | Kind::Spruce => (hash(e.x, e.y, 36) % 3) as i32,
                     Kind::Reeds => self.sway(cx as f32, foot as f32),
+                    Kind::Grave | Kind::Door => lv.biome as i32,
                     _ => 0,
                 };
+                if e.letter.is_some_and(|c| self.cast.open.contains(&c)) {
+                    self.gateway(cx, foot);
+                }
                 self.put(Tex::Art(id), [form * w, 0, w, h], cx - w / 2, foot - h + 2, flip, 255);
                 match e.kind {
                     Kind::Lantern => self.lamp(cx + 6, foot - 37, e.x),
@@ -36,6 +41,12 @@ impl Scene<'_> {
                         self.lamp(cx - 26, foot - 75, e.x + 1);
                         self.smoke(cx + 28, foot - 162);
                     }
+                    Kind::Stavkirke => {
+                        self.lamp(cx, foot - 30, e.x);
+                        self.lamp(cx, foot - 114, e.x + 1);
+                    }
+                    Kind::Stabbur => self.lamp(cx, foot - 52, e.x),
+                    Kind::Campfire => self.campfire(cx, foot),
                     Kind::Runestone => self.sparks(cx, foot, e.x),
                     _ => {}
                 }

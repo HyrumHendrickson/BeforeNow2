@@ -1,0 +1,4 @@
+# Which door leads to which: ROOM DOOR - ROOM DOOR
+meadow b - fen a
+fen b - fjord a
+fjord b - meadow a

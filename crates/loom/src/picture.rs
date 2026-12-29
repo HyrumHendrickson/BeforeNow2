@@ -15,22 +15,38 @@ fn write(path: &str, img: &Image) -> Result<(), String> {
     w.write_image_data(&img.bytes()).map_err(|e| fail(&e))
 }
 
+fn paint(art: &Art, lv: &Level, [x, y, w, h]: [i32; 4]) -> Image {
+    let terrain = Terrain::new(lv);
+    let wisps = Wisp::all(lv);
+    let doors: Vec<char> = lv.doors().map(|d| d.0).collect();
+    let hero = lv.spawn().map(|(x, y)| Hero::at_cell(x, y));
+    let view = View { x, y, w, h, time: picture_time(lv), calm: false };
+    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: None, open: &doors };
+    soft::render(art, &terrain, &compose(art, &terrain, lv, view, cast), w, h)
+}
+
+/// A whole level, shrunk to `wide` pixels by averaging.
+pub fn overview(art: &Art, lv: &Level, wide: i32) -> Image {
+    let (w, h) = ((lv.w * TILE).min(8192), (lv.h * TILE).min(3072));
+    let full = paint(art, lv, [0, (lv.h * TILE - h).max(0), w, h]);
+    let k = (w / wide).max(1);
+    Image::from_fn(w / k, h / k, |x, y| {
+        let mut sum = [0u32; 3];
+        for i in 0..k * k {
+            let c = full.get(x * k + i % k, y * k + i / k);
+            (0..3).for_each(|j| sum[j] += c[j] as u32);
+        }
+        let [r, g, b] = sum.map(|s| (s / (k * k) as u32) as u8);
+        [r, g, b, 255]
+    })
+}
+
 pub fn level(lv: &Level, area: Option<[i32; 4]>, grid: bool, out: &str) -> Result<(), String> {
     let [x, y, w, h] = area.unwrap_or([0, 0, lv.w, lv.h]).map(|v| v.saturating_mul(TILE));
     if w > 8192 || h > 8192 {
         return Err("that is too large for one picture; give an area of at most 512 x 512 tiles".into());
     }
-    let (art, terrain) = (Art::paint(), Terrain::new(lv));
-    let wisps = Wisp::all(lv);
-    let hero = lv.spawn().map(|(x, y)| Hero::at_cell(x, y));
-    let view = View { x, y, w, h, time: picture_time(lv), calm: false };
-    let mut img = soft::render(
-        &art,
-        &terrain,
-        &compose(&art, &terrain, lv, view, Cast { hero: hero.as_ref(), wisps: &wisps }),
-        w,
-        h,
-    );
+    let mut img = paint(&Art::paint(), lv, [x, y, w, h]);
     if grid {
         rule(&mut img, x / TILE, y / TILE);
     }
@@ -61,16 +77,18 @@ fn rule(img: &mut Image, tx: i32, ty: i32) {
 
 /// Everything that is not a backdrop, packed in rows on a plain ground.
 pub fn sprites(out: &str) -> Result<(), String> {
+    const WIDE: i32 = 1320;
     let art = Art::paint();
-    let mut img = Image::from_fn(1220, 1400, |_, _| hex(0x93b58c));
-    let (mut x, mut y, mut row) = (8, 8, 0);
+    let (mut spots, mut x, mut y, mut row) = (vec![], 8, 8, 0);
     for id in Id::ALL.into_iter().filter(|&id| art.get(id).w != 1024 && art.get(id).h < 600) {
         let pic = art.get(id);
-        if x + pic.w > img.w {
+        if x + pic.w > WIDE {
             (x, y, row) = (8, y + row + 8, 0);
         }
-        img.stamp(pic, x, y);
+        spots.push((pic, x, y));
         (x, row) = (x + pic.w + 8, row.max(pic.h));
     }
-    write(out, &soft::zoom(&img, 2))
+    let mut img = Image::from_fn(WIDE, y + row + 8, |_, _| hex(0x93b58c));
+    spots.into_iter().for_each(|(pic, x, y)| img.stamp(pic, x, y));
+    write(out, &img)
 }

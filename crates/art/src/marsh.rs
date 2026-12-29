@@ -12,7 +12,8 @@ pub const WATER_FRAMES: i32 = 12;
 /// Rows of the sheet: the surface, then three darker depths.
 pub const DEPTHS: i32 = 4;
 
-pub fn water() -> Image {
+/// `ramp` runs from the deep to the bright line at the surface.
+pub fn water(ramp: &'static [crate::image::Rgba; 6]) -> Image {
     Image::from_fn(WATER_W * WATER_FRAMES, 16 * DEPTHS, |sx, y| {
         let (x, f) = ((sx % WATER_W) as f32 / WATER_W as f32, (sx / WATER_W) as f32 / WATER_FRAMES as f32);
         let wave = (TAU * (x * 2.0 + f)).sin() + 0.7 * (TAU * (x * 3.0 - f)).sin();
@@ -22,13 +23,13 @@ pub fn water() -> Image {
         }
         let d = (y - top) as f32;
         if d < 1.0 {
-            return if wave > -0.3 { MURK[5] } else { MURK[4] };
+            return if wave > -0.3 { ramp[5] } else { ramp[4] };
         }
         // Lazy streaks of light that thin out with depth.
         let streak = (TAU * (x * 2.0 + f) + d * 1.3).sin() + (TAU * (x - f) - d * 0.7).sin();
         let glint = streak > 1.55 && (y % 3 == 0) && d < 26.0;
         let v = 0.62 - d / 74.0 + if glint { 0.17 } else { 0.0 };
-        let c = step(&MURK[..5], v + bayer(sx, y) * 0.07);
+        let c = step(&ramp[..5], v + bayer(sx, y) * 0.07);
         fade(c, (216.0 + d * 1.2).min(250.0) as u8)
     })
 }
@@ -56,6 +57,23 @@ pub fn lilies() -> Image {
                 (0, 4, 1, 2, 0xf2d154),
             ] {
                 img.rect(cx + dx, dy, w, h, hex(c));
+            }
+        }
+    }
+    img
+}
+
+/// Plates of drift ice, 24 x 12 each like the lilies.
+pub fn floes() -> Image {
+    let mut img = Image::new(96, 12);
+    for i in 0..4 {
+        let (cx, half) = (i * 24 + 12, [10, 7, 9, 5][i as usize]);
+        for dx in -half..=half {
+            let ragged = (rnd(dx / 3, i, 730) * 2.0) as i32;
+            let near = i32::from(dx.abs() < half - 1);
+            for dy in 0..3 + near + ragged {
+                let v = [0.99, 0.86, 0.6, 0.42, 0.3, 0.2][dy as usize] - 0.1 * (dx as f32 / half as f32);
+                img.put(cx + dx, 6 + dy, step(&SNOW, v));
             }
         }
     }
@@ -118,28 +136,47 @@ pub fn bubbles() -> Image {
 }
 
 pub const WISP_S: i32 = 32;
-pub const WISP_FRAMES: i32 = 10;
+pub const WISP_FRAMES: i32 = 24;
 
-/// A cold little flame with a bright heart.
+/// A small round light, with three sparks that circle it like moths. Nothing
+/// about it rises or flickers: it is not a fire, and gives no warmth.
 pub fn wisps() -> Image {
-    Image::from_fn(WISP_S * WISP_FRAMES, WISP_S, |sx, y| {
-        let frame = (sx / WISP_S) as f32 / WISP_FRAMES as f32;
-        let (dx, dy) = ((sx % WISP_S) as f32 - 15.5, y as f32 - 20.0);
-        // Round below, drawn out to a wavering tip above.
-        let rise = (-dy / 15.0).clamp(0.0, 1.0);
-        let sway = (TAU * (rise * 0.8 - frame)).sin() * 3.0 * rise;
-        let half = 6.6 * (1.0 - rise).powf(0.8);
-        let d = if dy > 0.0 { (dx * dx + dy * dy).sqrt() / 6.6 } else { (dx - sway).abs() / half.max(0.4) };
-        let flick = (rnd(sx, y, 720) - 0.5) * 0.12;
-        match d + flick + rise * 0.25 {
-            _ if dy < -15.0 => CLEAR,
-            v if v < 0.42 => WISP[3],
-            v if v < 0.70 => WISP[2],
-            v if v < 0.95 => WISP[1],
-            v if v < 1.12 => fade(WISP[0], 170),
-            _ => CLEAR,
+    let mut img = Image::new(WISP_S * WISP_FRAMES, WISP_S);
+    for f in 0..WISP_FRAMES {
+        let t = f as f32 / WISP_FRAMES as f32;
+        let mut one = Image::new(WISP_S, WISP_S);
+        let mid = WISP_S as f32 / 2.0;
+        let sparks = |one: &mut Image, front: bool| {
+            for k in 0..3 {
+                let a = TAU * (t + k as f32 / 3.0);
+                if (a.sin() > 0.0) == front {
+                    // Each keeps to its own tilted ring.
+                    let (dx, dy) = (a.cos() * 13.0, a.sin() * 4.0 + a.cos() * (k as f32 - 1.0) * 4.5);
+                    one.rect((mid + dx) as i32, (mid + dy) as i32, 1 + i32::from(front), 1 + i32::from(front), WISP[2]);
+                }
+            }
+        };
+        sparks(&mut one, false);
+        let swell = 0.6 * (TAU * t).sin();
+        for (r, c) in [
+            (8.6 + swell, fade(WISP[1], 60)),
+            (6.6 + swell, fade(WISP[1], 135)),
+            (4.8, WISP[2]),
+            (3.1 + swell * 0.6, WISP[3]),
+        ] {
+            for y in 0..WISP_S {
+                for x in 0..WISP_S {
+                    let (dx, dy) = (x as f32 + 0.5 - mid, y as f32 + 0.5 - mid);
+                    if dx * dx + dy * dy <= r * r {
+                        one.put(x, y, c);
+                    }
+                }
+            }
         }
-    })
+        sparks(&mut one, true);
+        img.stamp(&one, f * WISP_S, 0);
+    }
+    img
 }
 
 /// Pools of light: mint around a wisp, orange around a fire.

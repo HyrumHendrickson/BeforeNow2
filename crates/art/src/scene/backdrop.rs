@@ -11,6 +11,7 @@ impl Scene<'_> {
         match self.lv.biome {
             Biome::Meadow => self.meadow(),
             Biome::Swamp => self.swamp(),
+            Biome::Fjord => self.fjord(),
         }
     }
 
@@ -36,8 +37,37 @@ impl Scene<'_> {
         self.layer(Id::NearTrees, h - 470.0, 0.52, 0.0);
     }
 
+    fn fjord(&mut self) {
+        let h = self.view.h as f32;
+        let horizon = (h * 0.60).max(h - 320.0).round();
+        self.layer(Id::Night, horizon - 520.0, 0.01, 0.0);
+        self.stars(horizon);
+        self.northern_lights(horizon);
+        self.layer(Id::FjordPeaks, horizon - 190.0, 0.05, 0.0);
+        self.lights_on_water(horizon);
+        self.layer(Id::Cliffs, horizon - 196.0, 0.12, 0.0);
+        self.layer(Id::FarSpruce, h - 200.0, 0.28, 0.0);
+        self.layer(Id::NearSpruce, h - 190.0, 0.50, 0.0);
+    }
+
+    /// Slow flakes, the near ones larger and quicker.
+    fn snowfall(&mut self) {
+        let (v, t) = (self.view, self.view.time);
+        for i in 0..if v.calm { 40 } else { 110 } {
+            let near = 0.6 + 0.8 * rnd(i, 2, 15);
+            let sway = (t * (0.6 + rnd(i, 3, 15)) + i as f32).sin() * 10.0;
+            let (px, py) = (rnd(i, 0, 15) * 1900.0, rnd(i, 1, 15) * 1100.0);
+            let x = (px + sway - t * 9.0 * near - v.x as f32 * near).rem_euclid(v.w as f32 + 16.0) - 8.0;
+            let y = (py + t * 26.0 * near - v.y as f32 * near).rem_euclid(v.h as f32 + 16.0) - 8.0;
+            self.mote(if near > 1.1 { 7 } else { 6 }, x + v.x as f32, y + v.y as f32, false, 90.0 + 150.0 * near);
+        }
+    }
+
     /// Sunbeams and pollen between the hero and the viewer.
     pub(super) fn air(&mut self) {
+        if self.lv.biome == Biome::Fjord {
+            return self.snowfall();
+        }
         let (v, t) = (self.view, self.view.time);
         let swamp = self.lv.biome == Biome::Swamp;
         self.layer(Id::Beams, -20.0, 0.25, t * 3.0);

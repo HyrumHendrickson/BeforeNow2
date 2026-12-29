@@ -5,35 +5,38 @@ use crate::marsh::{DEPTHS, FLAME_FRAMES, FLAME_H, FLAME_W, WATER_FRAMES, WATER_W
 use crate::noise::{hash, rnd};
 use crate::Id;
 use sim::{gas, vent_surface, Gas};
-use world::{Kind, Tile, TILE};
+use world::{Biome, Kind, Tile, TILE};
 
 impl Scene<'_> {
-    fn beat(&self, per_second: f32) -> i32 {
+    pub(super) fn beat(&self, per_second: f32) -> i32 {
         (self.view.time * per_second) as i32
     }
 
     pub(super) fn water(&mut self) {
         let (v, lv) = (self.view, self.lv);
+        let frozen = lv.biome == Biome::Fjord;
+        let sheet = if frozen { Id::FjordWater } else { Id::Water };
         let frame = self.beat(if v.calm { 3.0 } else { 7.0 }) % WATER_FRAMES;
         for ty in v.y.div_euclid(TILE).max(0)..=((v.y + v.h) / TILE).min(lv.h - 1) {
             for tx in v.x.div_euclid(TILE).max(0)..=((v.x + v.w) / TILE).min(lv.w - 1) {
                 let Some(top) = lv.water_top(tx, ty) else { continue };
                 let depth = (ty - top).min(DEPTHS - 1);
                 let sx = frame * WATER_W + (tx * TILE) % WATER_W;
-                self.put(Tex::Art(Id::Water), [sx, depth * TILE, TILE, TILE], tx * TILE, ty * TILE, false, 255);
+                self.put(Tex::Art(sheet), [sx, depth * TILE, TILE, TILE], tx * TILE, ty * TILE, false, 255);
                 if depth == 0 && lv.get(tx, ty - 1) == Tile::Air && hash(tx, ty, 30) % 5 < 2 {
-                    self.lily(tx, ty);
+                    self.afloat(if frozen { Id::Floes } else { Id::Lilies }, tx, ty);
                 }
             }
         }
         self.wading();
     }
 
-    fn lily(&mut self, tx: i32, ty: i32) {
+    /// Lily pads, or drift ice in the north.
+    fn afloat(&mut self, id: Id, tx: i32, ty: i32) {
         let bob = ((self.view.time * 1.3 + tx as f32).sin() * 0.8).round() as i32;
         let form = (hash(tx, ty, 31) % 4) as i32;
         let x = tx * TILE + (hash(tx, ty, 32) % 9) as i32 - 8;
-        self.put(Tex::Art(Id::Lilies), [form * 24, 0, 24, 12], x, ty * TILE - 5 + bob, tx % 2 == 0, 255);
+        self.put(Tex::Art(id), [form * 24, 0, 24, 12], x, ty * TILE - 5 + bob, tx % 2 == 0, 255);
     }
 
     /// Rings around the hero's legs, and drops thrown up on the way in or out.
@@ -98,7 +101,7 @@ impl Scene<'_> {
     }
 
     pub(super) fn ghost_lights(&mut self) {
-        let wisps = self.wisps;
+        let wisps = self.cast.wisps;
         for (i, w) in wisps.iter().enumerate() {
             if w.glow <= 0.01 {
                 continue;
@@ -107,9 +110,15 @@ impl Scene<'_> {
             let pulse = 0.82 + 0.18 * (self.view.time * 2.1 + i as f32 * 2.0).sin();
             let halo = (w.glow * pulse * 255.0) as u8;
             self.put(Tex::Art(Id::Ghostlight), [0, 0, 112, 112], x - 56, y - 56, false, halo);
-            let frame = (self.beat(9.0) + i as i32 * 3) % WISP_FRAMES;
+            // It leaves a little of its light behind as it drifts.
+            for k in 1..5 {
+                let back = k as f32 * 0.16;
+                let sway = (self.view.time * 2.0 - k as f32 * 0.8 + i as f32).sin() * 2.0;
+                self.mote(8, w.x - w.vx * back, w.y - w.vy * back + sway, false, w.glow * (150.0 - k as f32 * 32.0));
+            }
+            let frame = (self.beat(8.0) + i as i32 * 7) % WISP_FRAMES;
             let src = [frame * WISP_S, 0, WISP_S, WISP_S];
-            self.put(Tex::Art(Id::Wisps), src, x - WISP_S / 2, y - 20, false, (w.glow * 255.0) as u8);
+            self.put(Tex::Art(Id::Wisps), src, x - WISP_S / 2, y - WISP_S / 2, false, (w.glow * 255.0) as u8);
         }
     }
 }

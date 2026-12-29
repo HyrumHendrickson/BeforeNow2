@@ -3,7 +3,7 @@
 //! with `tune.rs`, because it does not model jumps: it performs them.
 
 use crate::{tune::*, Hero, Input};
-use world::{Level, Tile, TILE};
+use world::{Level, Power, Powers, Tile, TILE};
 
 /// Footholds are cells the hero stands in.
 pub struct Reach {
@@ -12,12 +12,13 @@ pub struct Reach {
 }
 
 impl Reach {
-    pub fn from_spawn(lv: &Level) -> Reach {
+    /// Everywhere a hero with these powers can stand.
+    pub fn from_spawn(lv: &Level, powers: Powers) -> Reach {
         let mut r = Reach { w: lv.w, seen: vec![false; (lv.w * lv.h) as usize] };
         let mut queue: Vec<_> = lv.spawn().into_iter().collect();
         while let Some((x, y)) = queue.pop() {
-            for plan in plans() {
-                r.play(lv, x, y, plan, &mut queue);
+            for plan in plans().chain(gifted(powers)) {
+                r.play(lv, x, y, plan, powers, &mut queue);
             }
         }
         r
@@ -27,11 +28,12 @@ impl Reach {
         self.seen.get((y * self.w + x) as usize).copied().unwrap_or(false)
     }
 
-    fn play(&mut self, lv: &Level, x: i32, y: i32, plan: Plan, queue: &mut Vec<(i32, i32)>) {
+    fn play(&mut self, lv: &Level, x: i32, y: i32, plan: Plan, powers: Powers, queue: &mut Vec<(i32, i32)>) {
         // Before time zero no gas burns, so fires never count as walls.
         let mut hero = Hero::at_cell(x, y);
         hero.clock = -99.0;
-        for i in 0..240 {
+        hero.powers = powers;
+        for i in 0..if plan.climb { 600 } else { 240 } {
             let t = i as f32 * DT;
             hero.step(lv, plan.input(t));
             if hero.falls > 0 {
@@ -45,7 +47,7 @@ impl Reach {
                         queue.push(cell);
                     }
                 }
-                if t > 0.2 {
+                if t > 0.2 && t > plan.dash + 0.2 {
                     return;
                 }
             }
@@ -63,7 +65,8 @@ fn foothold(lv: &Level, h: &Hero) -> Option<(i32, i32)> {
         .map(|x| (x, row - 1))
 }
 
-/// Jump for `hold` seconds, steering `dir` between `from` and `until`.
+/// Jump for `hold` seconds, steering `dir` between `from` and `until`. The
+/// gifted may also jump `again`, `dash`, or press into a wall and `climb` it.
 #[derive(Clone, Copy)]
 struct Plan {
     dir: f32,
@@ -71,23 +74,61 @@ struct Plan {
     from: f32,
     until: f32,
     down: bool,
+    again: f32,
+    dash: f32,
+    climb: bool,
 }
 
+const NEVER: f32 = -1.0;
+
 impl Plan {
+    fn new(dir: f32, hold: f32, from: f32, until: f32) -> Plan {
+        Plan { dir, hold, from, until, down: false, again: NEVER, dash: NEVER, climb: false }
+    }
+
     fn input(&self, t: f32) -> Input {
         let steer = t >= self.from && t < self.until;
-        Input { axis: if steer { self.dir } else { 0.0 }, jump: t < self.hold, down: self.down }
+        let second = self.again > 0.0 && t >= self.again;
+        // Let go just before pressing again, or it would count as holding.
+        let first = t < self.hold && !(self.again > 0.0 && t >= self.again - 0.03);
+        let rung = self.climb && t > 0.3 && t % 0.42 < 0.30;
+        Input {
+            axis: if steer { self.dir } else { 0.0 },
+            jump: if self.climb && t > 0.3 { rung } else { first || second },
+            down: self.down,
+            dash: self.dash >= 0.0 && t >= self.dash && t < self.dash + 0.1,
+            ..Input::default()
+        }
     }
 }
 
 fn plans() -> impl Iterator<Item = Plan> {
     let steer = [(0.0, 9.0), (0.0, 0.12), (0.0, 0.25), (0.0, 0.4), (0.15, 9.0), (0.3, 9.0), (0.3, 0.45)];
     let jumps = [-1.0, 1.0].into_iter().flat_map(move |dir| {
-        [0.0, 0.08, 0.2, 9.0].into_iter().flat_map(move |hold| {
-            steer.into_iter().map(move |(from, until)| Plan { dir, hold, from, until, down: false })
-        })
+        [0.0, 0.08, 0.2, 9.0]
+            .into_iter()
+            .flat_map(move |hold| steer.into_iter().map(move |(from, until)| Plan::new(dir, hold, from, until)))
     });
-    jumps.chain([Plan { dir: 0.0, hold: 0.05, from: 0.0, until: 0.0, down: true }])
+    jumps.chain([Plan { down: true, ..Plan::new(0.0, 0.05, 0.0, 0.0) }])
+}
+
+/// What else can be tried with powers: every pairing of a late second jump
+/// and a dash that the hero is able to make.
+fn gifted(powers: Powers) -> impl Iterator<Item = Plan> {
+    let some = |p: Power, times: &[f32]| if powers.has(p) { times.to_vec() } else { vec![NEVER] };
+    let (leaps, dashes) = (some(Power::Leap, &[NEVER, 0.35, 0.6]), some(Power::Dash, &[NEVER, 0.1, 0.35, 0.65]));
+    let mut out = vec![];
+    for dir in [-1.0, 1.0] {
+        for (&again, from) in leaps.iter().flat_map(|a| [(a, 0.0), (a, 0.3), (a, 0.6)]) {
+            for &dash in dashes.iter().filter(|&&d| d != NEVER || again != NEVER) {
+                out.push(Plan { again, dash, ..Plan::new(dir, 9.0, from, 9.0) });
+            }
+        }
+        if powers.has(Power::Cling) {
+            out.extend([0.0, 0.2].map(|from| Plan { climb: true, ..Plan::new(dir, 0.3, from, 9.0) }));
+        }
+    }
+    out.into_iter()
 }
 
 /// Runs of standable cells the hero can never stand on: (x, y, width).
@@ -122,8 +163,9 @@ mod tests {
         for line in ["fill ground 0 18 30 2", "place spawn 2 17", "fill ground 10 14 4 1", "fill ground 20 9 4 1"] {
             Cmd::parse(line).unwrap().apply(&mut lv).unwrap();
         }
-        let r = Reach::from_spawn(&lv);
+        let r = Reach::from_spawn(&lv, Powers::default());
         assert!(r.has(11, 13) && !r.has(21, 8));
         assert_eq!(unreached(&lv, &r), vec![(20, 8, 4)]);
+        assert_eq!(unreached(&lv, &Reach::from_spawn(&lv, Powers::EVERY)), vec![]);
     }
 }

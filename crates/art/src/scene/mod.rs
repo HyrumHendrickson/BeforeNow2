@@ -1,13 +1,14 @@
 //! Turns a level and a moment in time into a list of blits, back to front.
 
+mod aurora;
 mod backdrop;
 mod marsh;
 mod plants;
+mod quest;
 mod things;
 
-use crate::hero::{frame, FEET, SIZE};
 use crate::{Art, Id, Terrain, CHUNK};
-use sim::{Hero, Wisp};
+use sim::{Hero, Journey, Wisp};
 use world::{Level, TILE};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -44,6 +45,10 @@ pub struct View {
 pub struct Cast<'a> {
     pub hero: Option<&'a Hero>,
     pub wisps: &'a [Wisp],
+    /// What the player carries. Without it, fires burn and graves sleep.
+    pub journey: Option<&'a Journey>,
+    /// Letters of the doors that lead somewhere.
+    pub open: &'a [char],
 }
 
 struct Scene<'a> {
@@ -51,12 +56,12 @@ struct Scene<'a> {
     lv: &'a Level,
     view: View,
     hero: Option<&'a Hero>,
-    wisps: &'a [Wisp],
+    cast: Cast<'a>,
     out: Vec<Blit>,
 }
 
 pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast) -> Vec<Blit> {
-    let mut s = Scene { art, lv, view, hero: cast.hero, wisps: cast.wisps, out: vec![] };
+    let mut s = Scene { art, lv, view, hero: cast.hero, cast, out: vec![] };
     s.backdrop();
     s.things();
     s.tufts(false);
@@ -70,6 +75,7 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
         s.wanderer(105);
     }
     s.ground(terrain);
+    s.ghost();
     if !wading {
         s.wanderer(255);
     }
@@ -105,14 +111,6 @@ impl Scene<'_> {
         for i in 0..terrain.chunks.len() {
             let (cx, cy) = (i as i32 % terrain.cols, i as i32 / terrain.cols);
             self.put(Tex::Chunk(i), [0, 0, CHUNK, CHUNK], cx * CHUNK, cy * CHUNK, false, 255);
-        }
-    }
-
-    fn wanderer(&mut self, alpha: u8) {
-        if let Some(h) = self.hero {
-            let src = [frame(h, self.view.time) * SIZE, 0, SIZE, SIZE];
-            let (x, y) = (h.x.round() as i32 - SIZE / 2, h.y.round() as i32 - FEET);
-            self.put(Tex::Art(Id::Hero), src, x, y, h.facing < 0.0, alpha);
         }
     }
 }

@@ -127,8 +127,11 @@ fn sprigs(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
     }
 }
 
-/// Loose roots under an overhang.
+/// Loose roots under an overhang, or icicles where it freezes.
 fn roots(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
+    if th.ice {
+        return icicles(img, th, tx, ty, ox, oy);
+    }
     for i in 0..3 {
         if rnd(tx, ty * 8 + i, 12) < 0.45 {
             continue;
@@ -144,6 +147,20 @@ fn roots(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
                 oy + y,
                 if green { step(th.turf, 0.25 + 0.4 * t) } else { step(th.earth, 0.55 - 0.3 * t) },
             );
+        }
+    }
+}
+
+fn icicles(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
+    for i in 0..4 {
+        let long = (rnd(tx, ty * 8 + i, 27).powi(2) * th.drape as f32) as i32;
+        let x = ox + i * 4 + (hash(tx, ty * 8 + i, 28) % 3) as i32;
+        for y in -2..long {
+            let t = y as f32 / long as f32;
+            img.put(x, oy + y, step(th.turf, 0.62 + 0.36 * t));
+            if t < 0.5 {
+                img.put(x + 1, oy + y, step(th.turf, 0.30 + 0.3 * t));
+            }
         }
     }
 }

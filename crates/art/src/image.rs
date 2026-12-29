@@ -38,7 +38,7 @@ impl Image {
     pub fn over(&mut self, x: i32, y: i32, c: Rgba) {
         let Some(i) = self.index(x, y) else { return };
         let (a, d) = (c[3] as u32, self.px[i]);
-        if a == 255 {
+        if a == 255 || (a > 0 && d[3] == 0) {
             self.px[i] = c;
         } else if a > 0 {
             let mix = |s: u8, d: u8| ((s as u32 * a + d as u32 * (255 - a) + 127) / 255) as u8;

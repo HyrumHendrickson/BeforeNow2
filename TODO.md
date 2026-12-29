@@ -13,6 +13,8 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [x] Title, settings, choosing a world, pause, touch controls
 - [x] Candlewick Fen: water, will o' the wisps, marsh gas, a second palette and backdrop
 - [x] Loom opens on a list of levels, and starts new ones
+- [x] Items, candle and campfires, hearts, graves and ghosts, doors between rooms
+- [x] Trollvik: the fjord, the northern lights, and a third palette and backdrop
 - [ ] Play it together and tune `tune.rs` until it feels right
 - [ ] Hero art pass: cloth that follows through, a turn, a longer idle (sits, looks at butterflies)
 - [ ] Dust on landing and running, leaves shaken from bushes
@@ -23,28 +25,31 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 
 ## 2. A blade and something to fear
 
-- [ ] Attack: three-swing chain, up, and down with a bounce
+- [ ] Swing: grow the one swing into a chain of three, up, and down with a bounce
 - [ ] Hit feel: freeze frames, sparks, push, camera nudge
-- [ ] Health, hurt, death, and a resting place that saves
+- [x] Hearts, hurt, death, and a fire to wake beside
+- [x] Save the journey at each fire, and carry on from the title
 - [ ] First creature from folklore: small, ground-bound, one honest attack
 - [ ] Second creature: airborne, forces the player to jump
 - [ ] An `enemy` kind in Loom, with patrol ranges shown
 
 ## 3. The first tool
 
-- [ ] Dash, then wall climb: each changes how the meadow is crossed
-- [ ] Ability gates, and `loom check --with dash` to prove what each one opens
+- [x] Dash, second jump and wall cling, each from a ghost
+- [x] `loom check` tells which ledges need which power
+- [ ] Put something worth having behind each power, in each room
+- [ ] Real words for the three ghosts, in place of the placeholders in `game/src/app/camp.rs`
 - [ ] Puzzle parts: lantern flame that can be carried, bells, weights, water levels
 - [ ] Three rooms that teach, test and twist the lantern flame
 
 ## 4. A small world
 
-- [ ] Doors between levels, with quick, quiet transitions
+- [x] Doors between levels, joined on Loom's map
 - [ ] World map drawn by the hero as they explore
 - [ ] Stream terrain chunks around the camera, for very large levels
 - [ ] Loom: several rooms at once, and copying and moving regions
-- [ ] Join the meadow and the fen, then give the fen its own creatures
-- [ ] Third region, with its own palette and creatures
+- [ ] Give the fen its own creatures
+- [ ] Something the fjord does that nowhere else does: slippery ice, or a wind that carries a jump
 - [ ] Two villagers who want something, and remember what you did
 - [ ] First boss, at the end of a real path
 
@@ -64,7 +69,7 @@ Known weak spots. Beauty is the first pillar, so clear some of these in every st
 - [ ] Brambles need a stronger silhouette, to read as danger at a glance
 - [ ] Oak and birch have one form each; paint three, as the cypress has
 - [ ] Still water should hold reflections
-- [ ] The hero needs a swimming pose
+- [ ] The hero needs a swimming pose, and visible breath in the cold
 - [ ] Tree crowns in the fen's backdrop are too round
 - [ ] The inside of the earth could hold roots, burrows and old things
 - [ ] A foreground layer: grasses and boughs passing close to the eye
@@ -72,7 +77,6 @@ Known weak spots. Beauty is the first pillar, so clear some of these in every st
 
 ## Open questions
 
-- Is the hero armed from the start, or given something?
-- Do abilities come from tools, creatures or bargains?
+- What becomes of a ghost that is taken in? Is it a kindness?
 - One long afternoon, or days that turn?
 - What do the wisps want? They could lead somewhere, for a player who keeps their distance.

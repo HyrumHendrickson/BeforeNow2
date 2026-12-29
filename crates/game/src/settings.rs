@@ -1,7 +1,8 @@
-//! What the player prefers. Kept as plain text beside the levels folder.
+//! What the player prefers.
 
-use stage::levels_dir;
-use std::path::PathBuf;
+use stage::store;
+
+const FILE: &str = "settings.txt";
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
@@ -18,10 +19,6 @@ impl Default for Settings {
     fn default() -> Settings {
         Settings { view: 1, calm: false, hints: true, fullscreen: false }
     }
-}
-
-fn file() -> Option<PathBuf> {
-    levels_dir().map(|d| d.with_file_name("settings.txt"))
 }
 
 impl Settings {
@@ -46,14 +43,12 @@ impl Settings {
     }
 
     pub fn load() -> Settings {
-        file().and_then(|f| std::fs::read_to_string(f).ok()).map_or_else(Settings::default, |t| Settings::parse(&t))
+        store::read(FILE).map_or_else(Settings::default, |t| Settings::parse(&t))
     }
 
-    /// A browser has nowhere to write, so there it lasts until the page closes.
+    /// If they cannot be kept, they still last until the game closes.
     pub fn save(&self) {
-        if let Some(f) = file() {
-            let _ = std::fs::write(f, self.to_text());
-        }
+        let _ = store::write(FILE, &self.to_text());
     }
 
     pub fn rows(&self) -> Vec<String> {

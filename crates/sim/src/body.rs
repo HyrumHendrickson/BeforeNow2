@@ -32,6 +32,12 @@ pub fn wet(lv: &Level, x: f32, y: f32) -> bool {
     lv.get(cell(x), cell(y - 9.0)) == Tile::Water
 }
 
+/// Whether there is earth to hold to, close by on one side of the chest.
+pub fn wall(lv: &Level, x: f32, y: f32, side: f32) -> bool {
+    let at = cell(x + side * (HALF_W + 2.0));
+    [y - 10.0, y - 24.0].into_iter().all(|py| lv.get(at, cell(py)) == Tile::Ground)
+}
+
 /// Returns the new x, and whether a wall was hit.
 pub fn slide_x(lv: &Level, x: f32, y: f32, dx: f32) -> (f32, bool) {
     let nx = x + dx;

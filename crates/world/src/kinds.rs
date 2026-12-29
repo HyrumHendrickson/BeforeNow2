@@ -66,10 +66,25 @@ pub enum Kind {
     Wisp,
     /// Marsh gas. It bubbles, then burns for a moment.
     Vent,
+    Spruce,
+    /// A stave church, tarred black and hung with dragons.
+    Stavkirke,
+    /// A farm's storehouse, raised on pillars away from the mice.
+    Stabbur,
+    Longship,
+    Cairn,
+    /// One who stayed out until sunrise, and is stone.
+    Troll,
+    /// A resting place. Lit, it is where items are changed and the fallen wake.
+    Campfire,
+    /// An old grave. Pipes played beside it wake whoever lies there.
+    Grave,
+    /// A gateway to another room. Each has a letter; `world.links` joins them.
+    Door,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 15] = [
+    pub const ALL: [Kind; 24] = [
         Kind::Spawn,
         Kind::Oak,
         Kind::Birch,
@@ -85,6 +100,15 @@ impl Kind {
         Kind::Hut,
         Kind::Wisp,
         Kind::Vent,
+        Kind::Spruce,
+        Kind::Stavkirke,
+        Kind::Stabbur,
+        Kind::Longship,
+        Kind::Cairn,
+        Kind::Troll,
+        Kind::Campfire,
+        Kind::Grave,
+        Kind::Door,
     ];
 
     pub fn name(self) -> &'static str {
@@ -104,10 +128,21 @@ impl Kind {
             Kind::Hut => "hut",
             Kind::Wisp => "wisp",
             Kind::Vent => "vent",
+            Kind::Spruce => "spruce",
+            Kind::Stavkirke => "stavkirke",
+            Kind::Stabbur => "stabbur",
+            Kind::Longship => "longship",
+            Kind::Cairn => "cairn",
+            Kind::Troll => "troll",
+            Kind::Campfire => "campfire",
+            Kind::Grave => "grave",
+            Kind::Door => "door",
         }
     }
 
     pub fn from_name(s: &str) -> Option<Kind> {
+        // What graves were called at first, in levels made then.
+        let s = if s == "barrow" { "grave" } else { s };
         Self::ALL.into_iter().find(|k| k.name() == s)
     }
 }
@@ -117,15 +152,17 @@ impl Kind {
 pub enum Biome {
     Meadow,
     Swamp,
+    Fjord,
 }
 
 impl Biome {
-    pub const ALL: [Biome; 2] = [Biome::Meadow, Biome::Swamp];
+    pub const ALL: [Biome; 3] = [Biome::Meadow, Biome::Swamp, Biome::Fjord];
 
     pub fn name(self) -> &'static str {
         match self {
             Biome::Meadow => "meadow",
             Biome::Swamp => "swamp",
+            Biome::Fjord => "fjord",
         }
     }
 

@@ -4,7 +4,7 @@ use super::{Scene, Tex};
 use crate::nature::{BENDS, GRASSES, TUFTS, TUFT_H, TUFT_W};
 use crate::noise::{hash, rnd, smooth, FAR};
 use crate::Id;
-use world::{Biome, Tile, TILE};
+use world::{Biome, Kind, Tile, TILE};
 
 impl Scene<'_> {
     /// Grass and flowers grow by themselves on every open stretch of turf.
@@ -20,15 +20,24 @@ impl Scene<'_> {
     }
 
     fn tuft_tile(&mut self, tx: i32, ty: i32, front: bool) {
+        // The ground round a fire is trodden bare.
+        if self.lv.find(Kind::Campfire).is_some_and(|(x, y)| y + 1 == ty && (x - tx).abs() <= 1) {
+            return;
+        }
         for i in 0..3 {
             let seed = tx * 4 + i;
             // Growth comes in drifts, thick here and thin there.
             let lush = smooth(tx as f32 / 5.0, ty as f32, FAR, 5);
-            if rnd(seed, ty, 6) > 0.35 + lush * 0.6 || (hash(seed, ty, 7) % 3 == 0) != front {
+            // Snow leaves only the hardiest showing.
+            let thin = if self.lv.biome == Biome::Fjord { 0.5 } else { 1.0 };
+            if rnd(seed, ty, 6) > (0.35 + lush * 0.6) * thin || (hash(seed, ty, 7) % 3 == 0) != front {
                 continue;
             }
-            let swamp = self.lv.biome == Biome::Swamp;
-            let sheet = if swamp { Id::MireTufts } else { Id::Tufts };
+            let sheet = match self.lv.biome {
+                Biome::Meadow => Id::Tufts,
+                Biome::Swamp => Id::MireTufts,
+                Biome::Fjord => Id::FjordTufts,
+            };
             let bloom = rnd(seed, ty, 8) < 0.42 * smooth(tx as f32 / 7.0, ty as f32, FAR, 9);
             let (first, count) = if bloom { (GRASSES, TUFTS - GRASSES) } else { (0, GRASSES) };
             let row = first + (hash(seed, ty, 10) % count as u32) as i32;
@@ -36,7 +45,7 @@ impl Scene<'_> {
             let col = self.sway(x as f32, (ty * TILE) as f32);
             let src = [col * TUFT_W, row * TUFT_H, TUFT_W, TUFT_H];
             self.put(Tex::Art(sheet), src, x - TUFT_W / 2, ty * TILE - TUFT_H + 1, false, 255);
-            if bloom && !swamp && hash(seed, ty, 12) % 9 == 0 {
+            if bloom && sheet == Id::Tufts && hash(seed, ty, 12) % 9 == 0 {
                 self.butterfly(x as f32, (ty * TILE) as f32, seed);
             }
         }

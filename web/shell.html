@@ -31,6 +31,31 @@
   const bytes = Uint8Array.from(atob($("wasm").textContent.replace(/\s/g, "")), c => c.charCodeAt(0));
   WebAssembly.compileStreaming = undefined;
   window.fetch = () => Promise.resolve(new Response(bytes));
+  // Journeys and settings are kept by the browser, where it allows that, and
+  // otherwise until the page closes. See crates/stage/src/store.rs.
+  const spare = {}, bytesAt = (at, len) => new Uint8Array(wasm_memory.buffer, at, len);
+  const text = (at, len) => new TextDecoder().decode(bytesAt(at, len).slice());
+  const kept = name => {
+    try { return localStorage.getItem("before-now-2/" + name) ?? spare[name]; } catch { return spare[name]; }
+  };
+  const packed = name => { const t = kept(name); return t == null ? null : new TextEncoder().encode(t); };
+  miniquad_add_plugin({
+    name: "store",
+    version: 1,
+    register_plugin: ({ env }) => Object.assign(env, {
+      store_size: (key, len) => packed(text(key, len))?.length ?? -1,
+      store_read: (key, len, into) => { const b = packed(text(key, len)); bytesAt(into, b.length).set(b); },
+      store_write(key, len, at, size) {
+        const name = text(key, len), value = spare[name] = text(at, size);
+        try { localStorage.setItem("before-now-2/" + name, value); return 1; } catch { return 0; }
+      },
+      store_remove(key, len) {
+        const name = text(key, len);
+        delete spare[name];
+        try { localStorage.removeItem("before-now-2/" + name); } catch { /* it was never there */ }
+      },
+    }),
+  });
   load("game.wasm");
 
   // The words go once the game has drawn its first frames.
