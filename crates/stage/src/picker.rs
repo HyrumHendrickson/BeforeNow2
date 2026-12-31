@@ -47,11 +47,11 @@ fn portrait(art: &Art, lv: &Level, at: Option<(i32, i32)>) -> Texture2D {
     let hero = Hero::at_cell(sx, sy);
     let x = (sx * TILE - w / 4).clamp(0, (lv.w * TILE - w).max(0));
     let y = (sy * TILE - h * 3 / 4).clamp(0, (lv.h * TILE - h).max(0));
-    let view = View { x, y, w, h, time: 2.0, calm: false };
+    let view = View { x, y, w, h, time: 2.0, calm: false, bright: false };
     let terrain = Terrain::new(lv);
-    let blits =
+    let frame =
         compose(art, &terrain, lv, view, Cast { hero: Some(&hero), wisps: &Wisp::all(lv), journey: None, open: &[] });
-    let img = soft::render(art, &terrain, &blits, w, h);
+    let img = soft::render(art, &terrain, &frame, w, h);
     let tex = Texture2D::from_rgba8(w as u16, h as u16, &img.bytes());
     tex.set_filter(FilterMode::Nearest);
     tex

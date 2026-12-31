@@ -56,7 +56,7 @@ impl Room {
             x = (room * (0.5 - 0.5 * (t * if set.calm { 0.0 } else { 0.021 }).cos())) as i32;
         }
         let time = stroll.unwrap_or(self.play.journey.hero.clock);
-        let view = View { x, y, w, h, time, calm: set.calm };
+        let view = View { x, y, w, h, time, calm: set.calm, bright: false };
         screen.sync(&self.terrain);
         let hero = self.play.shown();
         let cast = Cast {

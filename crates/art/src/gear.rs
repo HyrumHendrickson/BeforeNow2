@@ -1,12 +1,10 @@
 //! What the hero carries, in the hand and as signs in the corner of the screen.
 
-use crate::color::{fade, hex, step};
+use crate::color::{hex, step};
 use crate::image::{Image, Rgba};
-use crate::noise::rnd;
 use crate::palette::*;
 use crate::shape::{curve, disc, fill, limb, Pt};
 
-const STEEL: [Rgba; 5] = [hex(0x3a4458), hex(0x6d7b90), hex(0xa7b6c2), hex(0xdbe6e6), hex(0xffffff)];
 const REED: [Rgba; 5] = [hex(0x5a3a26), hex(0x8f6236), hex(0xc4934e), hex(0xe6c27a), hex(0xfbe8b0)];
 const WAX: [Rgba; 4] = [hex(0xb0946e), hex(0xdcc598), hex(0xf6e8c4), hex(0xfffbea)];
 
@@ -174,50 +172,6 @@ pub fn in_hand() -> Image {
                 img.rect(21, 9, 1, 9, WISP[3]);
             }
         });
-    }
-    img
-}
-
-pub const SLASH: i32 = 80;
-pub const SLASH_FRAMES: i32 = 7;
-
-/// The blade's whole arc, over the shoulder and down, with light behind it.
-pub fn slashes() -> Image {
-    let mut img = Image::new(SLASH * SLASH_FRAMES, SLASH);
-    for f in 0..SLASH_FRAMES {
-        let mut one = Image::new(SLASH, SLASH);
-        // Quick in the middle, slow at either end.
-        let ease = |t: f32| t * t * (3.0 - 2.0 * t);
-        let at = |f: f32| -2.25 + 3.1 * ease((f / (SLASH_FRAMES - 2) as f32).clamp(0.0, 1.0));
-        let (now, was) = (at(f as f32), at(f as f32 - 1.6));
-        let hilt = (34.0, 48.0);
-        for y in 0..SLASH {
-            for x in 0..SLASH {
-                let (dx, dy) = (x as f32 + 0.5 - hilt.0, y as f32 + 0.5 - hilt.1);
-                let (d, a) = ((dx * dx + dy * dy).sqrt(), dy.atan2(dx));
-                if a > was && a < now && (13.0..36.0).contains(&d) {
-                    let fresh = (a - was) / (now - was).max(0.01);
-                    let edge = 1.0 - ((d - 27.0) / 10.0).abs().min(1.0);
-                    let v = fresh * 0.7 + edge * 0.5 - rnd((d * 1.3) as i32, f, 1540) * 0.3;
-                    if v > 0.32 {
-                        one.put(x, y, fade(step(&STEEL[2..], v), (v * 210.0).min(235.0) as u8));
-                    }
-                }
-            }
-        }
-        if f < SLASH_FRAMES - 1 {
-            let tip = |r: f32| (hilt.0 + now.cos() * r, hilt.1 + now.sin() * r);
-            let mut blade = Image::new(SLASH, SLASH);
-            limb(&mut blade, tip(7.0), tip(33.0), 2.0, 0.9, &STEEL[1..], 1541);
-            let (cx, cy) = tip(7.5);
-            let (nx, ny) = (-now.sin() * 4.0, now.cos() * 4.0);
-            limb(&mut blade, (cx - nx, cy - ny), (cx + nx, cy + ny), 1.2, 1.2, &GOLD, 1542);
-            limb(&mut blade, tip(1.0), tip(6.0), 1.4, 1.4, &BARK, 1543);
-            disc(&mut blade, hilt.0 + now.cos() * 2.0, hilt.1 + now.sin() * 2.0, 2.2, CLOAK[3]);
-            blade.outline(INK);
-            one.stamp(&blade, 0, 0);
-        }
-        img.stamp(&one, f * SLASH, 0);
     }
     img
 }

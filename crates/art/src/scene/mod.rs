@@ -2,12 +2,14 @@
 
 mod aurora;
 mod backdrop;
+mod light;
 mod marsh;
 mod plants;
 mod quest;
 mod things;
 
-use crate::{Art, Id, Terrain, CHUNK};
+use crate::{Art, Id, Image, Terrain, CHUNK};
+use light::Light;
 use sim::{Hero, Journey, Wisp};
 use world::{Level, TILE};
 
@@ -15,6 +17,8 @@ use world::{Level, TILE};
 pub enum Tex {
     Art(Id),
     Chunk(usize),
+    /// The dark of this one frame.
+    Shade,
 }
 
 /// Copy the `src` rectangle (x, y, w, h) of a picture to (x, y) on screen.
@@ -38,6 +42,14 @@ pub struct View {
     pub time: f32,
     /// Less drifting, flickering and swaying.
     pub calm: bool,
+    /// Shows a dark place as if by day, for whoever is building it.
+    pub bright: bool,
+}
+
+/// A finished picture: what to draw, in order, and the dark to lay over it.
+pub struct Frame {
+    pub blits: Vec<Blit>,
+    pub shade: Option<Image>,
 }
 
 /// Everyone on stage.
@@ -57,11 +69,13 @@ struct Scene<'a> {
     view: View,
     hero: Option<&'a Hero>,
     cast: Cast<'a>,
+    lights: Vec<Light>,
+    shade: Option<Image>,
     out: Vec<Blit>,
 }
 
-pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast) -> Vec<Blit> {
-    let mut s = Scene { art, lv, view, hero: cast.hero, cast, out: vec![] };
+pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast) -> Frame {
+    let mut s = Scene { art, lv, view, hero: cast.hero, cast, lights: vec![], shade: None, out: vec![] };
     s.backdrop();
     s.things();
     s.tufts(false);
@@ -82,8 +96,11 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
     s.tufts(true);
     s.gas_fires();
     s.ghost_lights();
-    s.air();
-    s.out
+    s.weather();
+    s.hero_light();
+    s.darkness();
+    s.motes();
+    Frame { blits: s.out, shade: s.shade }
 }
 
 impl Scene<'_> {

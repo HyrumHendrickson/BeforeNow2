@@ -1,14 +1,15 @@
 //! Draws a scene without a window or a graphics card.
 
-use crate::scene::{Blit, Tex};
+use crate::scene::{Frame, Tex};
 use crate::{Art, Image, Terrain};
 
-pub fn render(art: &Art, terrain: &Terrain, blits: &[Blit], w: i32, h: i32) -> Image {
+pub fn render(art: &Art, terrain: &Terrain, frame: &Frame, w: i32, h: i32) -> Image {
     let mut img = Image::new(w, h);
-    for b in blits {
+    for b in &frame.blits {
         let src = match b.tex {
             Tex::Art(id) => art.get(id),
             Tex::Chunk(i) => &terrain.chunks[i],
+            Tex::Shade => frame.shade.as_ref().expect("a frame that lays down the dark carries it"),
         };
         let [sx, sy, sw, sh] = b.src;
         for y in (-b.y).max(0)..sh.min(h - b.y) {

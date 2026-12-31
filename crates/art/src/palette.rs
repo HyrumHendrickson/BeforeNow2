@@ -42,24 +42,26 @@ pub const CLOAK: [Rgba; 6] = [hex(0x4a1530), hex(0x761d38), hex(0xa32c3f), hex(0
 pub const INK: Rgba = hex(0x26121f);
 pub const GOLD: [Rgba; 3] = [hex(0xa8663a), hex(0xe5a94a), hex(0xffe08a)];
 pub const LIGHT: Rgba = hex(0xffe9a8);
+pub const STEEL: [Rgba; 5] = [hex(0x3a4458), hex(0x6d7b90), hex(0xa7b6c2), hex(0xdbe6e6), hex(0xffffff)];
 pub const RUNE: [Rgba; 2] = [hex(0x5fd0c0), hex(0xd2fff0)];
 
-// The swamp: the last of the sun behind mist. Shadows lean teal, light leans
-// old gold, and anything uncanny is pale mint.
+// The swamp: deep night, with a moon somewhere above the mist. Shadows lean
+// blue-green, and anything uncanny is pale mint. Leaves and earth keep the
+// colours they have by candlelight; the dark is laid over them.
 
-pub const DUSK: [Rgba; 10] = [
-    hex(0x162d3c),
-    hex(0x1e3a47),
-    hex(0x274951),
-    hex(0x33595a),
-    hex(0x436a63),
-    hex(0x567b6a),
-    hex(0x6d8b71),
-    hex(0x859976),
-    hex(0x9aa27a),
-    hex(0xa8a87b),
+pub const GLOOM: [Rgba; 10] = [
+    hex(0x060d1a),
+    hex(0x081220),
+    hex(0x0a1727),
+    hex(0x0d1d2e),
+    hex(0x112435),
+    hex(0x162c3d),
+    hex(0x1c3545),
+    hex(0x23404e),
+    hex(0x2b4b57),
+    hex(0x355860),
 ];
-pub const FOG: Rgba = hex(0x77937a);
+pub const FOG: Rgba = hex(0x1b3442);
 pub const MIRE_LEAF: [Rgba; 7] =
     [hex(0x0d2128), hex(0x133035), hex(0x1b413f), hex(0x2a5645), hex(0x456d49), hex(0x6d8753), hex(0x9fa66b)];
 pub const DRAPE: [Rgba; 5] = [hex(0x213d3c), hex(0x34514b), hex(0x4e6a5a), hex(0x6f8669), hex(0x93a17e)];

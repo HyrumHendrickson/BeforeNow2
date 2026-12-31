@@ -15,20 +15,20 @@ fn write(path: &str, img: &Image) -> Result<(), String> {
     w.write_image_data(&img.bytes()).map_err(|e| fail(&e))
 }
 
-fn paint(art: &Art, lv: &Level, [x, y, w, h]: [i32; 4]) -> Image {
+fn paint(art: &Art, lv: &Level, [x, y, w, h]: [i32; 4], bright: bool) -> Image {
     let terrain = Terrain::new(lv);
     let wisps = Wisp::all(lv);
     let doors: Vec<char> = lv.doors().map(|d| d.0).collect();
     let hero = lv.spawn().map(|(x, y)| Hero::at_cell(x, y));
-    let view = View { x, y, w, h, time: picture_time(lv), calm: false };
+    let view = View { x, y, w, h, time: picture_time(lv), calm: false, bright };
     let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: None, open: &doors };
     soft::render(art, &terrain, &compose(art, &terrain, lv, view, cast), w, h)
 }
 
-/// A whole level, shrunk to `wide` pixels by averaging.
+/// A whole level by daylight, shrunk to `wide` pixels by averaging.
 pub fn overview(art: &Art, lv: &Level, wide: i32) -> Image {
     let (w, h) = ((lv.w * TILE).min(8192), (lv.h * TILE).min(3072));
-    let full = paint(art, lv, [0, (lv.h * TILE - h).max(0), w, h]);
+    let full = paint(art, lv, [0, (lv.h * TILE - h).max(0), w, h], true);
     let k = (w / wide).max(1);
     Image::from_fn(w / k, h / k, |x, y| {
         let mut sum = [0u32; 3];
@@ -46,7 +46,7 @@ pub fn level(lv: &Level, area: Option<[i32; 4]>, grid: bool, out: &str) -> Resul
     if w > 8192 || h > 8192 {
         return Err("that is too large for one picture; give an area of at most 512 x 512 tiles".into());
     }
-    let mut img = paint(&Art::paint(), lv, [x, y, w, h]);
+    let mut img = paint(&Art::paint(), lv, [x, y, w, h], false);
     if grid {
         rule(&mut img, x / TILE, y / TILE);
     }
@@ -80,7 +80,7 @@ pub fn sprites(out: &str) -> Result<(), String> {
     const WIDE: i32 = 1320;
     let art = Art::paint();
     let (mut spots, mut x, mut y, mut row) = (vec![], 8, 8, 0);
-    for id in Id::ALL.into_iter().filter(|&id| art.get(id).w != 1024 && art.get(id).h < 600) {
+    for id in Id::ALL.into_iter().filter(|&id| id.frame().is_some() || (art.get(id).w != 1024 && art.get(id).h < 600)) {
         let pic = art.get(id);
         if x + pic.w > WIDE {
             (x, y, row) = (8, y + row + 8, 0);

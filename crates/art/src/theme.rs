@@ -1,6 +1,6 @@
 //! What changes from one country to the next, apart from the backdrop.
 
-use crate::color::{hex, Ramp};
+use crate::color::{fade, hex, Ramp};
 use crate::image::Rgba;
 use crate::palette::*;
 use world::Biome;
@@ -19,6 +19,10 @@ pub struct Theme {
     pub ice: bool,
     /// Petal, petal in shade and heart, for each flower.
     pub blooms: [[Rgba; 3]; 6],
+    /// What the dark looks like where no light falls, if it is dark here. Its
+    /// opacity is how little can be seen. Light needs nothing more: whatever
+    /// shines anywhere already pushes it back.
+    pub dark: Option<Rgba>,
 }
 
 const fn bloom(petal: u32, shade: u32, heart: u32) -> [Rgba; 3] {
@@ -42,6 +46,7 @@ const MEADOW_THEME: Theme = Theme {
         bloom(0xf5a8cc, 0xc8699f, 0xfff0b8),
         bloom(0xc7a2f2, 0x8a66c8, 0xffe9a0),
     ],
+    dark: None,
 };
 
 const SWAMP_THEME: Theme = Theme {
@@ -61,6 +66,7 @@ const SWAMP_THEME: Theme = Theme {
         bloom(0xd8e8d8, 0x8fb0a8, 0xf0e090),
         bloom(0xb48ae0, 0x74509f, 0xf0dc90),
     ],
+    dark: Some(fade(hex(0x050b16), 218)),
 };
 
 const FJORD_THEME: Theme = Theme {
@@ -81,6 +87,7 @@ const FJORD_THEME: Theme = Theme {
         bloom(0xe0b4e8, 0xa070bc, 0xfff0ff),
         bloom(0xb87ad2, 0x70489c, 0xf0d0ff),
     ],
+    dark: None,
 };
 
 pub fn theme(b: Biome) -> &'static Theme {

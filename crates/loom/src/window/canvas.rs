@@ -120,10 +120,18 @@ pub fn draw(ed: &mut Editor) {
         hero = Some(sim::Hero::at_cell(x, y));
     }
     ed.screen.sync(&ed.terrain);
-    let view = View { x: ed.cam.x.floor() as i32, y: ed.cam.y.floor() as i32, w, h, time, calm: false };
+    let view = View {
+        x: ed.cam.x.floor() as i32,
+        y: ed.cam.y.floor() as i32,
+        w,
+        h,
+        time,
+        calm: false,
+        bright: ed.play.is_none(),
+    };
     let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: journey.as_ref(), open: &doors };
-    let blits = compose(&ed.art, &ed.terrain, &ed.lv, view, cast);
-    ed.screen.show(&blits, w, h, PANEL, 0.0, ed.scale);
+    let frame = compose(&ed.art, &ed.terrain, &ed.lv, view, cast);
+    ed.screen.show(&frame, w, h, PANEL, 0.0, ed.scale);
     if ed.play.is_none() {
         overlay(ed, sw, sh);
     }

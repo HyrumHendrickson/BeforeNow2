@@ -56,7 +56,7 @@ impl Scene<'_> {
 
     fn lamp(&mut self, x: i32, y: i32, seed: i32) {
         let flicker = 215.0 + 40.0 * smooth(self.view.time * 5.0, seed as f32, FAR, 2);
-        self.put(Tex::Art(Id::Glow), [0, 0, 128, 128], x - 64, y - 64, false, flicker as u8);
+        self.shine(Id::Glow, x, y, flicker as u8, 105.0);
     }
 
     pub(super) fn mote(&mut self, kind: i32, x: f32, y: f32, flip: bool, alpha: f32) {
@@ -74,6 +74,7 @@ impl Scene<'_> {
     }
 
     fn sparks(&mut self, x: i32, y: i32, seed: i32) {
+        self.light(x as f32, y as f32 - 24.0, 56.0, 0.55);
         for i in 0..6 {
             let t = (self.view.time * 0.12 + rnd(i, seed, 3)).fract();
             let sx = x as f32 + (rnd(i, seed, 4) - 0.5) * 44.0 + (t * 9.0 + i as f32).sin() * 3.0;

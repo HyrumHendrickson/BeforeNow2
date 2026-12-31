@@ -48,10 +48,15 @@ Art is the first priority. A feature with placeholder art is not finished.
 | Country | Hour and air | Shadows / light | Its small lights |
 | --- | --- | --- | --- |
 | Meadow | late afternoon, clear | blue-violet / gold | butterflies, pollen |
-| Swamp | dusk behind mist | teal / old gold | fireflies, and pale mint for anything uncanny |
+| Swamp | deep night behind mist, truly dark | blue-green / whatever the player brings | fireflies, and pale mint for anything uncanny |
 | Fjord | clear winter night | indigo / the green of the northern lights | warm windows, falling snow |
 
 **Light** comes from the upper left, always.
+
+**The dark** belongs to a `Theme`, not to a room. Where `dark` is set, only what is near a light can be seen well:
+- The hero always has a small halo. A lit candle shines much further, and that is what it is for.
+- Everything that glows or burns pushes the dark back, through `shine` or `light` in `crates/art/src/scene/light.rs`. A new lamp or fire calls one of them, wherever it is first meant to stand.
+- Ledges stay faintly visible, and whatever can hurt is lit before it hurts.
 
 **Form**
 - Big readable shape first, then clumps, then single pixels. Detail gathers at edges and rests in the middle.
@@ -85,6 +90,7 @@ The rules live in `crates/sim/src/journey.rs`, with tests that play them.
 - Fire is hope. A lit fire heals, is where the fallen wake, and stays lit.
 - Harm puts the candle out. Never put it out for a reason the player could not see coming.
 - Ghosts are persons, not pick-ups. The player may always say no.
+- A swing is thrown with the whole body. What the hero does with an item is painted as one figure in `crates/art/src/hero/`, never as an item moving over a still hero.
 - A ghost has no face, only two faint lights. It is painted with the wanderer's clean outline and flat steps of colour; soft shading and grit look foreign here.
 - What must outlast the evening goes through `sim::Saved`. A new field in `Journey` that matters to the player needs a line there, and older files must still open.
 - Never take control away: walking breaks off a tune.
@@ -99,6 +105,7 @@ The rules live in `crates/sim/src/journey.rs`, with tests that play them.
 ## Code
 
 - **Small files.** One idea each. Aim for under 150 lines; at 250, split.
+- **General before particular.** Build a feature so that any room can use it, and avoid code that serves only one room or country. What differs between countries is a value in its `Theme`; what differs between rooms is a tile, a thing or a line in the level file. Before writing `if biome == ...`, or naming a room in code, ask what the general idea is and give it a name. Where a special case truly cannot be avoided, keep it in one place and say why.
 - **Few dependencies.** Today: `macroquad` for the window and `png` for the editor. Adding one needs a reason written in the commit.
 - **One direction.** `world` <- `sim` <- `art` <- `stage` <- `game`, `loom`. Only `stage`, `game` and `loom` may touch the window library.
 - **Pure core.** `world`, `sim` and `art` never read a clock, a file or a random source. Time and seeds are passed in. This is what makes headless tools and tests possible.

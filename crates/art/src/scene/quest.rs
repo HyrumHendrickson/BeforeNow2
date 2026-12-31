@@ -1,14 +1,14 @@
 //! The hero and what they carry; fires, ghosts, and the light in a gateway.
 
 use super::{Scene, Tex};
-use crate::gear::{HAND, SLASH, SLASH_FRAMES};
+use crate::gear::HAND;
 use crate::ghost::{GHOST_FRAMES, GHOST_H, GHOST_W, MIDDLE};
-use crate::hero::{frame, FEET, SIZE};
+use crate::hero::{frame, swing, FEET, SIZE};
 use crate::noise::{rnd, smooth, FAR};
 use crate::relics::{CAMP_FRAMES, CAMP_H, CAMP_W};
 use crate::Id;
 use sim::{
-    tune::{DASH_TIME, DAZE, RISE, SWING},
+    tune::{DASH_TIME, DAZE, RISE},
     Hero, Item,
 };
 use world::{Kind, TILE};
@@ -19,18 +19,25 @@ impl Scene<'_> {
         // Hurt, they flicker; or merely fade, for those who asked for calm.
         let hidden = h.hurt < DAZE && (self.view.calm || (h.hurt * 14.0) as i32 % 2 == 0);
         let alpha = if hidden { alpha / 3 } else { alpha };
-        let src = [frame(h, self.view.time) * SIZE, 0, SIZE, SIZE];
-        let (x, y) = (h.x.round() as i32 - SIZE / 2, h.y.round() as i32 - FEET);
+        // Swinging, the hero and the sword are one picture.
+        let (id, src) = match self.cast.journey.and_then(|j| j.swing) {
+            Some(t) => {
+                let (x, y) = swing::cell(h, self.view.time, t);
+                (Id::HeroSwing, [x, y, swing::W, swing::H])
+            }
+            None => (Id::Hero, [frame(h, self.view.time) * SIZE, 0, SIZE, SIZE]),
+        };
+        let (x, y) = (h.x.round() as i32 - src[2] / 2, h.y.round() as i32 - (src[3] - SIZE) - FEET);
         let left = h.facing < 0.0;
         if h.dashing > 0.0 {
             // Red shadows of where they have just been.
             for k in 1..4 {
                 let back = (h.facing * k as f32 * 15.0 * (1.0 - h.dashing / DASH_TIME * 0.5)) as i32;
-                self.put(Tex::Art(Id::Hero), src, x - back, y, left, 130 - k as u8 * 32);
+                self.put(Tex::Art(id), src, x - back, y, left, 130 - k as u8 * 32);
             }
         }
         self.carried(h, true, alpha);
-        self.put(Tex::Art(Id::Hero), src, x, y, left, alpha);
+        self.put(Tex::Art(id), src, x, y, left, alpha);
         self.carried(h, false, alpha);
         if h.leapt < 0.35 {
             for i in 0..10 {
@@ -52,13 +59,6 @@ impl Scene<'_> {
         };
         match (j.held, behind) {
             (Item::Sword, true) if j.swing.is_none() => hand(self, 3, 0, -42, !left, alpha),
-            (Item::Sword, false) => {
-                if let Some(t) = j.swing {
-                    let f = ((t / SWING * SLASH_FRAMES as f32) as i32).min(SLASH_FRAMES - 1);
-                    let x = if left { hx - (SLASH - 34) - 2 } else { hx - 34 + 2 };
-                    self.put(Tex::Art(Id::Slash), [f * SLASH, 0, SLASH, SLASH], x, hy - 66, left, alpha);
-                }
-            }
             (Item::Pipes, false) if j.tune.is_some() => {
                 hand(self, 2, 2, -39, left, alpha);
                 self.music(h, j.tune.unwrap_or(0.0));
@@ -103,7 +103,7 @@ impl Scene<'_> {
         }
         let f = self.beat(if self.view.calm { 7.0 } else { 12.0 }) % CAMP_FRAMES;
         let glow = 205.0 + 40.0 * smooth(self.view.time * 4.0, x as f32, FAR, 39);
-        self.put(Tex::Art(Id::Firelight), [0, 0, 160, 160], x - 80, foot - 98, false, glow as u8);
+        self.shine(Id::Firelight, x, foot - 18, glow as u8, 230.0);
         self.put(
             Tex::Art(Id::CampFlame),
             [f * CAMP_W, 0, CAMP_W, CAMP_H],
@@ -123,6 +123,7 @@ impl Scene<'_> {
     pub(super) fn gateway(&mut self, x: i32, foot: i32) {
         let pulse = 190.0 + 50.0 * (self.view.time * 1.6 + x as f32).sin();
         self.put(Tex::Art(Id::GateLight), [0, 0, 28, 68], x - 14, foot - 66, false, pulse as u8);
+        self.light(x as f32, foot as f32 - 34.0, 72.0, pulse / 300.0);
         for i in 0..5 {
             let t = (self.view.time * 0.22 + rnd(i, x, 40)).fract();
             let sx = x as f32 + (rnd(i, x, 41) - 0.5) * 30.0;
@@ -140,7 +141,7 @@ impl Scene<'_> {
         let y = foot - 134 + ((1.0 - ease) * 70.0 + bob * ease) as i32;
         self.dusk(ease);
         let shine = (ease * (205.0 + 40.0 * (self.view.time * 2.3).sin())) as u8;
-        self.put(Tex::Art(Id::Ghostlight), [0, 0, 112, 112], x - 56, y - 14, false, shine);
+        self.shine(Id::Ghostlight, x, y + 42, shine, 150.0);
         let src = [
             self.beat(if self.view.calm { 4.0 } else { 9.0 }) % GHOST_FRAMES * GHOST_W,
             power as i32 * GHOST_H,

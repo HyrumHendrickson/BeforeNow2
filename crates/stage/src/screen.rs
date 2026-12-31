@@ -1,5 +1,5 @@
 use art::{
-    scene::{Blit, Tex},
+    scene::{Blit, Frame, Tex},
     Art, Id, Image, Terrain,
 };
 use macroquad::prelude::*;
@@ -39,6 +39,7 @@ void main() {
 pub struct Screen {
     art: Vec<Texture2D>,
     chunks: Vec<(u32, Texture2D)>,
+    shade: Option<Texture2D>,
     canvas: Option<RenderTarget>,
     opaque: Material,
 }
@@ -49,6 +50,7 @@ impl Screen {
         Screen {
             art: Id::ALL.iter().map(|&id| upload(art.get(id))).collect(),
             chunks: vec![],
+            shade: None,
             canvas: None,
             opaque: load_material(shader, MaterialParams::default()).expect("the built-in shader compiles"),
         }
@@ -76,8 +78,21 @@ impl Screen {
         &self.art[id as usize]
     }
 
+    /// The dark is different in every frame, so its texture is written over.
+    fn darken(&mut self, img: &Image) {
+        match &self.shade {
+            Some(t) if t.size() == vec2(img.w as f32, img.h as f32) => {
+                t.update_from_bytes(img.w as u32, img.h as u32, &img.bytes());
+            }
+            _ => self.shade = Some(upload(img)),
+        }
+    }
+
     /// Paints a `w` x `h` scene into the screen rectangle at (x, y).
-    pub fn show(&mut self, blits: &[Blit], w: i32, h: i32, x: f32, y: f32, scale: f32) {
+    pub fn show(&mut self, frame: &Frame, w: i32, h: i32, x: f32, y: f32, scale: f32) {
+        if let Some(img) = &frame.shade {
+            self.darken(img);
+        }
         let (fw, fh) = (w as f32, h as f32);
         if self.canvas.as_ref().map(|c| c.texture.size()) != Some(vec2(fw, fh)) {
             let c = render_target(w as u32, h as u32);
@@ -90,7 +105,7 @@ impl Screen {
         cam.render_target = Some(canvas.clone());
         set_camera(&cam);
         clear_background(color(art::palette::SKY[0]));
-        for b in blits {
+        for b in &frame.blits {
             self.blit(b);
         }
         set_default_camera();
@@ -104,6 +119,7 @@ impl Screen {
         let tex = match b.tex {
             Tex::Art(id) => self.texture(id),
             Tex::Chunk(i) => &self.chunks[i].1,
+            Tex::Shade => self.shade.as_ref().expect("a frame that lays down the dark carries it"),
         };
         let [x, y, w, h] = b.src.map(|v| v as f32);
         let params = DrawTextureParams { source: Some(Rect::new(x, y, w, h)), flip_x: b.flip, ..Default::default() };

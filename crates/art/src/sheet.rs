@@ -29,7 +29,7 @@ pub enum Id {
     Lantern,
     Runestone,
     Cottage,
-    Dusk,
+    Gloom,
     Fen,
     FarTrees,
     MidTrees,
@@ -73,7 +73,7 @@ pub enum Id {
     Veil,
     Icons,
     InHand,
-    Slash,
+    HeroSwing,
 }
 
 impl Id {
@@ -97,7 +97,7 @@ impl Id {
         Id::Lantern,
         Id::Runestone,
         Id::Cottage,
-        Id::Dusk,
+        Id::Gloom,
         Id::Fen,
         Id::FarTrees,
         Id::MidTrees,
@@ -141,7 +141,7 @@ impl Id {
         Id::Veil,
         Id::Icons,
         Id::InHand,
-        Id::Slash,
+        Id::HeroSwing,
     ];
 
     /// The picture for something placed in a level. The spawn has none.
@@ -178,6 +178,7 @@ impl Id {
     pub fn frame(self) -> Option<(i32, i32)> {
         Some(match self {
             Id::Hero => (hero::SIZE, hero::SIZE),
+            Id::HeroSwing => (hero::swing::W, hero::swing::H),
             Id::Cypress => (mire::TREE_W, mire::TREE_H),
             Id::Reeds => (mire::REED_W, 52),
             Id::Wisps => (marsh::WISP_S, marsh::WISP_S),
@@ -210,7 +211,7 @@ impl Id {
             Id::Lantern => props::lantern(),
             Id::Runestone => props::runestone(),
             Id::Cottage => props::cottage(),
-            Id::Dusk => mire_sky::dusk(),
+            Id::Gloom => mire_sky::gloom(),
             Id::Fen => mire_sky::fen(),
             Id::FarTrees => mire_sky::far_trees(),
             Id::MidTrees => mire_sky::mid_trees(),
@@ -254,7 +255,7 @@ impl Id {
             Id::Veil => Image::from_fn(128, 128, |_, _| hex(0x16204a)),
             Id::Icons => gear::icons(),
             Id::InHand => gear::in_hand(),
-            Id::Slash => gear::slashes(),
+            Id::HeroSwing => hero::swing::sheet(),
         }
     }
 }

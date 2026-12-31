@@ -72,6 +72,8 @@ impl Scene<'_> {
                 Gas::Stirring(p) => (9.0 + 9.0 * p, 0.35 * p),
                 Gas::Burning(p) => {
                     self.flame(x, y, p);
+                    // Whatever can burn the hero is seen from the first flicker.
+                    self.light(x as f32, y as f32 - 20.0, 80.0, 0.9);
                     (16.0, 1.0 - (p * 2.0 - 1.0).powi(4))
                 }
             };
@@ -79,7 +81,7 @@ impl Scene<'_> {
             self.put(Tex::Art(Id::Bubbles), [frame * 16, 0, 16, 10], x - 8, y - 8, false, 255);
             let flicker = if self.view.calm { 0.0 } else { (self.view.time * 23.0).sin() * 12.0 };
             let glow = (light * 235.0 + flicker * light).clamp(0.0, 255.0) as u8;
-            self.put(Tex::Art(Id::Firelight), [0, 0, 160, 160], x - 80, y - 100, false, glow);
+            self.shine(Id::Firelight, x, y - 20, glow, 170.0);
         }
     }
 
@@ -109,7 +111,7 @@ impl Scene<'_> {
             let (x, y) = (w.x.round() as i32, w.y.round() as i32);
             let pulse = 0.82 + 0.18 * (self.view.time * 2.1 + i as f32 * 2.0).sin();
             let halo = (w.glow * pulse * 255.0) as u8;
-            self.put(Tex::Art(Id::Ghostlight), [0, 0, 112, 112], x - 56, y - 56, false, halo);
+            self.shine(Id::Ghostlight, x, y, halo, 62.0);
             // It leaves a little of its light behind as it drifts.
             for k in 1..5 {
                 let back = k as f32 * 0.16;

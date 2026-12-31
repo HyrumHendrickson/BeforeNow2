@@ -19,11 +19,14 @@ What changed for players and level makers. The format follows [Keep a Changelog]
 - Loom, the level editor, as a window and as commands.
 
 ### Changed
+- Candlewick Fen is now a dark night. You carry a small halo of light, a lit candle shows far more, and campfires, lanterns, marsh fires, wisps and gateways all light what is around them.
+- The sword is swung with the whole body: a coil, a step in, and a follow-through, standing, running or in the air.
+- Loom shows dark places as if by day while you edit them, and as they are when you try them out.
 - The game is now called Before Now 2, and its program `before-now-2`.
 - R no longer starts again. The pause menu can take you back to your last fire.
 - "Play" opens your journeys. Rooms are no longer chosen from a list; every journey starts in the first.
 - Jumps, second jumps and springs from walls go higher, and the dash goes further. A full jump now clears five tiles.
-- Candlewick Fen is darker, and its wisps are round, cold lights in place of little flames.
+- The fen's wisps are round, cold lights in place of little flames.
 - Barrows are now gravestones. Levels that say `barrow` still open.
 - A level that cannot be read no longer stops the game from opening.
 

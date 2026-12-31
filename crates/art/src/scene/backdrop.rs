@@ -3,6 +3,7 @@
 use super::Scene;
 use crate::noise::rnd;
 use crate::sky::SKY_H;
+use crate::theme::theme;
 use crate::Id;
 use world::Biome;
 
@@ -30,7 +31,7 @@ impl Scene<'_> {
     fn swamp(&mut self) {
         let h = self.view.h as f32;
         let horizon = (h * 0.62).max(h - 300.0);
-        self.layer(Id::Dusk, horizon - 545.0, 0.02, 0.0);
+        self.layer(Id::Gloom, horizon - 545.0, 0.02, 0.0);
         self.layer(Id::Fen, horizon - 14.0, 0.10, 0.0);
         self.layer(Id::FarTrees, h - 505.0, 0.16, 0.0);
         self.layer(Id::MidTrees, h - 485.0, 0.32, 0.0);
@@ -63,18 +64,26 @@ impl Scene<'_> {
         }
     }
 
-    /// Sunbeams and pollen between the hero and the viewer.
-    pub(super) fn air(&mut self) {
+    /// Sunbeams, mist or snow between the hero and the viewer.
+    pub(super) fn weather(&mut self) {
+        let (h, t) = (self.view.h as f32, self.view.time);
+        match self.lv.biome {
+            Biome::Meadow => self.layer(Id::Beams, -20.0, 0.25, t * 3.0),
+            Biome::Swamp => {
+                self.layer(Id::Mist, h - 176.0, 0.7, t * 5.0);
+                self.layer(Id::Mist, h - 130.0, 1.15, 300.0 - t * 8.0);
+            }
+            Biome::Fjord => self.snowfall(),
+        }
+    }
+
+    /// Pollen by day; in the dark fireflies, which blink and are not dimmed.
+    pub(super) fn motes(&mut self) {
         if self.lv.biome == Biome::Fjord {
-            return self.snowfall();
+            return;
         }
         let (v, t) = (self.view, self.view.time);
-        let swamp = self.lv.biome == Biome::Swamp;
-        self.layer(Id::Beams, -20.0, 0.25, t * 3.0);
-        if swamp {
-            self.layer(Id::Mist, v.h as f32 - 176.0, 0.7, t * 5.0);
-            self.layer(Id::Mist, v.h as f32 - 130.0, 1.15, 300.0 - t * 8.0);
-        }
+        let dark = theme(self.lv.biome).dark.is_some();
         for i in 0..36 {
             let (px, py) = (rnd(i, 0, 14) * 900.0, rnd(i, 1, 14) * 600.0);
             let near = 0.8 + 0.5 * rnd(i, 2, 14);
@@ -82,9 +91,8 @@ impl Scene<'_> {
             let y = (py + (t * 0.7 + i as f32).sin() * 9.0 - t * 3.0 - v.y as f32 * near).rem_euclid(v.h as f32 + 16.0)
                 - 8.0;
             let shine = 130.0 + 110.0 * (t * 1.7 + i as f32 * 2.0).sin();
-            // Pollen by day; fireflies, which blink, at dusk.
-            let shine = if swamp { shine * 2.0 - 190.0 } else { shine };
-            self.mote(i32::from(swamp || i % 7 == 0), x + v.x as f32, y + v.y as f32, false, shine);
+            let shine = if dark { shine * 2.0 - 190.0 } else { shine };
+            self.mote(i32::from(dark || i % 7 == 0), x + v.x as f32, y + v.y as f32, false, shine);
         }
     }
 }

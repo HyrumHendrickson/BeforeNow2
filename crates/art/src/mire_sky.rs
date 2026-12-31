@@ -1,4 +1,4 @@
-//! The swamp's backdrop: dusk behind mist, standing water, and rank after
+//! The swamp's backdrop: night behind mist, standing water, and rank after
 //! rank of tall trees.
 
 use crate::color::{bayer, dither, fade, haze, mix, step};
@@ -9,15 +9,15 @@ use crate::palette::*;
 use crate::shape::limb;
 use crate::sky::{SKY_H, WIDE};
 
-pub fn dusk() -> Image {
-    let fine: Vec<Rgba> = DUSK.windows(2).flat_map(|p| [p[0], mix(p[0], p[1], 0.33), mix(p[0], p[1], 0.67)]).collect();
+pub fn gloom() -> Image {
+    let fine: Vec<Rgba> = GLOOM.windows(2).flat_map(|p| [p[0], mix(p[0], p[1], 0.33), mix(p[0], p[1], 0.67)]).collect();
     Image::from_fn(512, SKY_H, |x, y| {
         let v = (y - 170) as f32 / 420.0;
-        // A low sun, spread wide by the mist, and long bars of cloud.
+        // A low moon, spread wide by the mist, and long bars of cloud.
         let (dx, dy) = ((x - 256) as f32 / 210.0, (y - 540) as f32 / 120.0);
-        let sun = (1.0 - (dx * dx + dy * dy).sqrt()).max(0.0) * 0.22;
+        let moon = (1.0 - (dx * dx + dy * dy).sqrt()).max(0.0) * 0.22;
         let bars = (fbm(x as f32 / 128.0, y as f32 / 16.0, 4, 401) - 0.55).max(0.0) * 0.5;
-        dither(&fine, v + sun - bars, x, y, 0.45)
+        dither(&fine, v + moon - bars, x, y, 0.45)
     })
 }
 
@@ -30,7 +30,7 @@ pub fn fen() -> Image {
             let ripple =
                 smooth(x as f32 / (16.0 + d.min(48.0)).round().max(16.0).log2().exp2(), d / 1.7, WIDE / 16, 402);
             let shine = 0.98 - d / 190.0 + (ripple - 0.5) * 0.22;
-            let c = dither(&DUSK, shine, x, y, 0.5);
+            let c = dither(&GLOOM, shine, x, y, 0.5);
             img.put(x, y, mix(c, FOG, 0.30));
         }
     }
@@ -157,6 +157,6 @@ pub fn mist() -> Image {
         let band = 1.0 - ((y - 66) as f32 / 54.0).abs();
         let puff = fbm(x as f32 / 128.0, y as f32 / 30.0, 8, 480);
         let a = (band.max(0.0) * (puff - 0.22).max(0.0) * 9.0 + bayer(x, y) * 0.5).floor().max(0.0);
-        fade(mix(FOG, DUSK[9], 0.35), (a * 16.0) as u8)
+        fade(mix(FOG, GLOOM[9], 0.35), (a * 16.0) as u8)
     })
 }

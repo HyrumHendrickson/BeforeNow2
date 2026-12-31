@@ -4,7 +4,7 @@ pub const fn hex(c: u32) -> Rgba {
     [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]
 }
 
-pub fn fade(c: Rgba, a: u8) -> Rgba {
+pub const fn fade(c: Rgba, a: u8) -> Rgba {
     [c[0], c[1], c[2], a]
 }
 

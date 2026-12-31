@@ -25,7 +25,7 @@ An arrow means "is used by". Nothing points back.
 ## One frame
 
 1. `stage::Play` turns real time into fixed steps of 1/120 second and calls `Journey::step` for each. That moves the hero and returns events, such as a door walked through, for the game to answer. It keeps the last two states, so drawing between steps is smooth.
-2. `art::scene::compose` takes the level, the time, the view and the cast, and returns a flat list of blits, back to front.
+2. `art::scene::compose` takes the level, the time, the view and the cast, and returns a `Frame`: a flat list of blits, back to front, and in dark countries the shade to lay over them.
 3. `stage::Screen` draws that list to a small canvas, then enlarges it by a whole number.
 
 `art::soft::render` can take the same list and draw it to memory. That is how `loom render` works with no window, and why its pictures match the game.
@@ -39,11 +39,16 @@ An arrow means "is used by". Nothing points back.
 - **Hazards follow the hero's clock,** not the wall clock. Pausing stops them, and the same inputs always give the same run.
 - **Reachability is played, not calculated.** `sim::Reach` tries many jumps from every foothold with the real physics, so it stays right when `tune.rs` changes.
 
+- **Light is one list.** Whatever shines adds itself to the scene's lights, and `scene/light.rs` turns them into one shade for the frame. It is worked out in memory and not on the graphics card, so the window and `loom render` still match.
+
 ## Adding things
 
 | To add | Touch |
 | --- | --- |
 | A prop | `world/kinds.rs`; a painter in `art`; `art/sheet.rs` |
+| A light or a fire | call `shine` or `light` where it is drawn; dark countries need nothing more |
+| A dark country | `dark` in its `Theme` |
+| Something the hero does | poses in `art/hero.rs`, or a file beside `art/hero/swing.rs` |
 | A tile | `world/kinds.rs`; `art/ground.rs` or `art/scene`; `sim/body.rs`; `loom/window/palette.rs` |
 | A biome | `world/kinds.rs`; `art/theme.rs`; a backdrop file and `art/scene/backdrop.rs` |
 | An editor feature | a `world::Cmd` first, then a key or button |
