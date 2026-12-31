@@ -3,12 +3,16 @@
 use super::{Scene, Tex};
 use crate::nature::{BENDS, GRASSES, TUFTS, TUFT_H, TUFT_W};
 use crate::noise::{hash, rnd, smooth, FAR};
+use crate::theme::theme;
 use crate::Id;
 use world::{Biome, Kind, Tile, TILE};
 
 impl Scene<'_> {
     /// Grass and flowers grow by themselves on every open stretch of turf.
     pub(super) fn tufts(&mut self, front: bool) {
+        if theme(self.lv.biome).boards {
+            return;
+        }
         let (v, lv) = (self.view, self.lv);
         for ty in v.y.div_euclid(TILE)..=(v.y + v.h) / TILE + 1 {
             for tx in v.x.div_euclid(TILE) - 1..=(v.x + v.w) / TILE + 1 {
@@ -34,7 +38,7 @@ impl Scene<'_> {
                 continue;
             }
             let sheet = match self.lv.biome {
-                Biome::Meadow => Id::Tufts,
+                Biome::Meadow | Biome::Indoors => Id::Tufts,
                 Biome::Swamp => Id::MireTufts,
                 Biome::Fjord => Id::FjordTufts,
             };

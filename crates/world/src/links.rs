@@ -1,10 +1,10 @@
-//! How rooms join: which well comes out of which waterfall. Passages go one
-//! way. They are kept in one file beside the levels.
+//! How rooms join: which well comes out of which waterfall, and which building
+//! has which doorway inside it. Each passage goes one way. They are kept in one file beside the levels.
 
 use crate::tag::letter;
 use std::fmt;
 
-/// One side of a passage: a well or a waterfall in a room. Rooms go by their file's name.
+/// One side of a passage: a well, a waterfall or a door in a room. Rooms go by their file's name.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct End {
     pub room: String,
@@ -30,6 +30,12 @@ impl fmt::Display for End {
 #[derive(Clone, PartialEq, Eq, Default, Debug)]
 pub struct Links(Vec<[End; 2]>);
 
+/// What the file says of itself.
+const HEAD: &str = "\
+# Which way leads to which: ROOM WAY > ROOM WAY. Wells lead one way, to
+# waterfalls. Buildings and the doorways inside them lead to each other.
+";
+
 impl Links {
     /// The file these are kept in.
     pub const FILE: &'static str = "world.links";
@@ -39,7 +45,7 @@ impl Links {
         &self.0
     }
 
-    /// Where a well comes out.
+    /// Where a well or a door comes out.
     pub fn beyond(&self, from: &End) -> Option<&End> {
         self.0.iter().find(|[a, _]| a == from).map(|[_, b]| b)
     }
@@ -68,7 +74,7 @@ impl Links {
     }
 
     pub fn to_text(&self) -> String {
-        let mut s = String::from("# Which well comes out of which waterfall: ROOM WELL > ROOM WATERFALL\n");
+        let mut s = String::from(HEAD);
         s.extend(self.0.iter().map(|[a, b]| format!("{a} > {b}\n")));
         s
     }

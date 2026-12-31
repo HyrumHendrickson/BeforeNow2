@@ -1,5 +1,5 @@
 //! The one word that tells a thing from others of its kind: the letter on a
-//! well, the ghost in a grave, or which item lies here.
+//! well or a door, the ghost in a grave, or which item lies here.
 
 use crate::{Item, Kind, Level, Power};
 use std::fmt;
@@ -16,7 +16,8 @@ impl Tag {
     /// Reads the word that belongs after a thing of this kind.
     pub fn parse(kind: Kind, word: &str) -> Option<Tag> {
         match kind {
-            Kind::Well | Kind::Waterfall => letter(word).map(Tag::Letter),
+            Kind::Well | Kind::Waterfall | Kind::Doorway => letter(word).map(Tag::Letter),
+            _ if kind.building() => letter(word).map(Tag::Letter),
             Kind::Grave => Power::from_name(word).map(Tag::Ghost),
             Kind::Item => Item::from_name(word).map(Tag::Item),
             _ => None,
@@ -27,17 +28,18 @@ impl Tag {
     /// is taken.
     pub fn usual(kind: Kind, lv: &Level) -> Option<Tag> {
         match kind {
-            Kind::Well | Kind::Waterfall => ('a'..='z').find(|&c| lv.way(c).is_none()).map(Tag::Letter),
+            Kind::Well | Kind::Waterfall | Kind::Doorway => ('a'..='z').find(|&c| lv.way(c).is_none()).map(Tag::Letter),
             Kind::Grave => Some(Tag::Ghost(Power::Dash)),
             Kind::Item => Some(Tag::Item(Item::Pipes)),
             _ => Some(Tag::None),
         }
     }
 
-    /// Every tag a thing of this kind could have.
+    /// Every tag a thing of this kind has to choose from. A building may have a
+    /// letter, and then it can be entered, but it need not.
     pub fn choices(kind: Kind) -> Vec<Tag> {
         match kind {
-            Kind::Well | Kind::Waterfall => ('a'..='z').map(Tag::Letter).collect(),
+            Kind::Well | Kind::Waterfall | Kind::Doorway => ('a'..='z').map(Tag::Letter).collect(),
             Kind::Grave => Power::ALL.map(Tag::Ghost).to_vec(),
             Kind::Item => Item::ALL.map(Tag::Item).to_vec(),
             _ => vec![],

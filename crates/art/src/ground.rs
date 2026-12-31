@@ -69,7 +69,13 @@ fn earth(img: &mut Image, th: &Theme, lv: &Level, tx: i32, ty: i32, ox: i32, oy:
                 continue;
             }
             // Nothing green grows under murky water, or in the dark of a cave.
-            let hang = if bare { 0 } else { fringe(wx) + (5 - side).max(0) * 2 };
+            let hang = if th.boards && !bare {
+                6
+            } else if bare {
+                0
+            } else {
+                fringe(wx) + (5 - side).max(0) * 2
+            };
             let c = if u < hang { turf(th, wx, wy, u, hang) } else { soil(th, wx, wy, edge, u - hang, l, d) };
             img.put(ox + px, oy + py, c);
         }
@@ -77,6 +83,12 @@ fn earth(img: &mut Image, th: &Theme, lv: &Level, tx: i32, ty: i32, ox: i32, oy:
 }
 
 fn turf(th: &Theme, wx: i32, wy: i32, u: i32, hang: i32) -> Rgba {
+    if th.boards {
+        // Floorboards, seen along their edge.
+        let end = (wx + (hash(wx.div_euclid(46), 0, 12) % 9) as i32).rem_euclid(46) == 0;
+        let worn = (smooth(wx as f32 / 12.0, 0.0, FAR, 13) - 0.5) * 0.3;
+        return step(th.turf, if end || u == hang - 1 { 0.05 } else { 0.92 - u as f32 * 0.12 + worn });
+    }
     let patch = smooth(wx as f32 / 22.0, 0.0, FAR, 5) - 0.5;
     let blade = (rnd(wx + wy / 3, 0, 6) - 0.5) * 0.24;
     let v = 0.92 - 0.72 * u as f32 / hang as f32 + patch * 0.22 + blade;
@@ -120,6 +132,9 @@ pub fn soil(th: &Theme, wx: i32, wy: i32, edge: f32, under: i32, left: i32, down
 
 /// Short grass standing on the turf, in the cell above it.
 fn sprigs(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
+    if th.boards {
+        return;
+    }
     for px in 0..TILE {
         let wx = tx * TILE + px;
         let tall = (rnd(wx, ty, 11).powi(2) * 6.0) as i32;
@@ -131,6 +146,9 @@ fn sprigs(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
 
 /// Loose roots under an overhang, or icicles where it freezes.
 fn roots(img: &mut Image, th: &Theme, tx: i32, ty: i32, ox: i32, oy: i32) {
+    if th.boards {
+        return;
+    }
     if th.ice {
         return icicles(img, th, tx, ty, ox, oy);
     }

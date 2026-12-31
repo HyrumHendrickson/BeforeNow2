@@ -98,6 +98,8 @@ fn one_thing(ed: &mut Editor, x: f32, y: f32, e: Entity) -> f32 {
         Kind::Item => choices(ed, x, y, e, "which item"),
         Kind::Well => well(ed, x, y, e),
         Kind::Waterfall => waterfall(ed, x, y, e),
+        k if k.building() && e.letter().is_none() => locked(ed, x, y, e),
+        k if k.building() || k == Kind::Doorway => well(ed, x, y, e),
         _ => y,
     };
     actions(ed, x, y)
@@ -151,16 +153,16 @@ fn well(ed: &mut Editor, x: f32, y: f32, e: Entity) -> f32 {
     let me = End::new(&ed.near.room, e.letter().unwrap_or('a'));
     let to = ed.near.links.beyond(&me).cloned();
     y = heading("comes out at", x, y);
-    let falls = ed.near.ways(&ed.lv, Kind::Waterfall);
+    let falls = ed.near.beyond(&ed.lv, e.kind);
     if falls.is_empty() {
-        label("no waterfall anywhere yet", x, y + 13.0, 15.0, pal::ROCK[4]);
+        label("nowhere it could lead yet", x, y + 13.0, 15.0, pal::ROCK[4]);
         y += 20.0;
     }
     let mut pressed = None;
     for (i, fall) in falls.iter().enumerate() {
         let r = Rect::new(x + (i % 2) as f32 * (WIDE / 2.0 + 2.0), y + (i / 2) as f32 * 27.0, WIDE / 2.0 - 2.0, 24.0);
         let look = Look::on(to.as_ref() == Some(fall));
-        if ed.gui.button(r, &fall.to_string(), look, "lead this well here. once more closes it") {
+        if ed.gui.button(r, &fall.to_string(), look, "lead here. once more closes it") {
             pressed = Some(fall.clone());
         }
     }
@@ -173,6 +175,22 @@ fn well(ed: &mut Editor, x: f32, y: f32, e: Entity) -> f32 {
         };
     }
     go(ed, x, y, to.into_iter().collect())
+}
+
+/// A building that is only to be looked at, and a button to change that.
+fn locked(ed: &mut Editor, x: f32, y: f32, e: Entity) -> f32 {
+    let r = Rect::new(x, y, WIDE, 24.0);
+    if ed.gui.button(
+        r,
+        "let it be entered",
+        Look::Ready,
+        "gives it a letter, which can lead to a doorway in a room of its own",
+    ) {
+        if let Some(c) = ('a'..='z').find(|&c| ed.lv.way(c).is_none()) {
+            ed.once(Cmd::Set { x: e.x, y: e.y, tag: c.to_string() });
+        }
+    }
+    y + 32.0
 }
 
 fn waterfall(ed: &mut Editor, x: f32, y: f32, e: Entity) -> f32 {

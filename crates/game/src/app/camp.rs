@@ -1,10 +1,10 @@
 //! Two places where time waits: beside a fire, and before a ghost.
 
 use super::{App, Mode};
-use art::palette as pal;
+use art::{palette as pal, SPELLS};
 use macroquad::prelude::*;
 use stage::{color, Ui};
-use world::{Item, Power};
+use world::{Item, Power, Spell};
 
 /// What each item is for, in as few words as will do.
 fn purpose(i: Item) -> &'static str {
@@ -14,6 +14,8 @@ fn purpose(i: Item) -> &'static str {
         Item::Sword => "swing it",
         Item::Shield => "hold it up",
         Item::Boomerang => "throw it",
+        Item::Key => "open doors",
+        Item::Relic => "slowly mend",
     }
 }
 
@@ -25,6 +27,39 @@ pub(super) fn found(i: Item) -> &'static str {
         Item::Sword => "A sword. X swings it.",
         Item::Shield => "A shield. Hold X, and nothing ahead of you can do you harm.",
         Item::Boomerang => "A boomerang. X throws it, and it brings back what it finds.",
+        Item::Key => "An iron key. Hold it at the door of a house, and press X.",
+        Item::Relic => "A holy relic, warm to the touch. For as long as you hold it, your hearts mend one by one.",
+    }
+}
+
+/// What an incantation does, and what it takes.
+fn effect(s: Spell) -> &'static str {
+    match s {
+        Spell::Fireball => "spends a lit candle",
+        Spell::Heartfire => "costs one heart",
+        Spell::Ripening => "works by itself",
+    }
+}
+
+/// What is said when one is learned.
+pub(super) fn lesson(s: Spell) -> &'static str {
+    match s {
+        Spell::Fireball => {
+            "You have the troll's word for the sun. With a lit candle in hand, Q throws its whole flame."
+        }
+        Spell::Heartfire => "You have learned what the deep burns. With a candle in hand, Q lights it, for one heart.",
+        Spell::Ripening => {
+            "You have the tree's long patience. While this is ready, each cut of your sword ripens a lost heart, berry by berry."
+        }
+    }
+}
+
+/// Why one cannot be said.
+pub(super) fn lacking(s: Spell) -> &'static str {
+    match s {
+        Spell::Fireball => "The word wants a lit candle in your hand.",
+        Spell::Heartfire => "The word wants an unlit candle in your hand, and more than your last heart.",
+        Spell::Ripening => "This one is never said. Keep it ready, and let your sword do the asking.",
     }
 }
 
@@ -76,6 +111,15 @@ fn ghost(p: Power) -> (&'static str, [&'static str; 3], &'static str) {
             ],
             "The Porter walks with you now. Hold two things at once: X uses one, and V the other.",
         ),
+        Power::Chant => (
+            "The Cantor",
+            [
+                "[placeholder] Hold that note. There. They built this roof for that note.",
+                "[placeholder] I kept two hundred songs in my head, and room for the prayers besides.",
+                "[placeholder] It is a large head to leave empty. Would you have it?",
+            ],
+            "The Cantor sings with you now. Keep two incantations ready: Q says one, and R the other.",
+        ),
     }
 }
 
@@ -84,65 +128,122 @@ pub(super) fn gift(p: Power) -> &'static str {
     ghost(p).2
 }
 
+/// One thing that can be chosen: its sign, its name, a note, and whether the
+/// player has it, and has it ready.
+struct Choice {
+    sign: usize,
+    name: &'static str,
+    note: String,
+    have: bool,
+    ready: bool,
+}
+
 impl App {
-    /// The pack: a place for everything there is to find, and what is in hand.
+    fn items(&self) -> Vec<Choice> {
+        let j = &self.room.play.journey;
+        let note = |i: Item| match j.held.iter().position(|&h| h == Some(i)) {
+            Some(slot) if j.hands() > 1 => format!("in hand: {}", ["X", "V"][slot]),
+            Some(_) => "in hand".into(),
+            None => purpose(i).into(),
+        };
+        let choice =
+            |i| Choice { sign: i as usize, name: Item::name(i), note: note(i), have: j.pack.has(i), ready: j.holds(i) };
+        Item::ALL.map(choice).into()
+    }
+
+    fn spells(&self) -> Vec<Choice> {
+        let j = &self.room.play.journey;
+        let note = |s: Spell| match j.chant.iter().position(|&c| c == Some(s)) {
+            Some(slot) if j.slots() > 1 => format!("ready: {}", ["Q", "R"][slot]),
+            Some(_) => "ready: Q".into(),
+            None => effect(s).into(),
+        };
+        let choice = |s| Choice {
+            sign: SPELLS + s as usize,
+            name: Spell::name(s),
+            note: note(s),
+            have: j.known.has(s),
+            ready: j.chant.contains(&Some(s)),
+        };
+        Spell::ALL.map(choice).into()
+    }
+
+    /// The pack: a place for everything there is to find, what is in hand, and
+    /// under it whatever incantations have been learned.
     pub(super) fn camp(&mut self) {
         Ui::shade(0.45);
-        let (u, x, y) = (Ui::unit(), screen_width() / 2.0, screen_height() / 2.0);
-        let count = Item::ALL.len();
-        let (cell, gap) = (66.0 * u, 2.0 * u);
-        let (w, h) = (count as f32 * (cell + gap) + 12.0 * u, 156.0 * u);
-        Ui::plate(x, y - h / 2.0, w, h);
-        let j = &self.room.play.journey;
-        let (pack, held, two) = (j.pack, j.held, j.hands() > 1);
-        self.ui.centred("your pack", x, y - h / 2.0 + 24.0 * u, 26.0 * u, pal::LIGHT);
-        self.row = (self.row as i32 + self.ui.nav.dx).rem_euclid(count as i32) as usize;
+        let (items, spells) = (self.items(), self.spells());
+        let learned = spells.iter().any(|s| s.have);
+        let (n, rows) = (items.len(), if learned { 2.0 } else { 1.0 });
+        // As large as fits, however narrow the window.
+        let u = Ui::unit().min(screen_width() / (n as f32 * 68.0 + 30.0));
+        let (x, y) = (screen_width() / 2.0, screen_height() / 2.0);
+        let (w, h) = (n as f32 * 68.0 * u + 12.0 * u, (58.0 + rows * 98.0) * u);
+        let plate = Rect::new(x - w / 2.0, y - h / 2.0, w, h);
+        Ui::plate(x, plate.y, w, h);
+        self.ui.centred("your pack", x, plate.y + 24.0 * u, 26.0 * u, pal::LIGHT);
+        // Rows are counted through: first everything carried, then the rest.
+        let all = if learned { n + spells.len() } else { n };
+        let nav = &self.ui.nav;
+        let below = self.row >= n;
+        self.row = match nav.dy {
+            1 if learned && !below => n,
+            -1 if below => 0,
+            _ => (self.row as i32 + nav.dx).rem_euclid(all as i32) as usize,
+        };
         let mut chosen = self.ui.nav.choose.then_some(self.row);
-        for (i, item) in Item::ALL.into_iter().enumerate() {
-            let left = x - w / 2.0 + 7.0 * u + i as f32 * (cell + gap);
-            let r = Rect::new(left, y - h / 2.0 + 34.0 * u, cell, 92.0 * u);
+        for (i, c) in items.iter().chain(spells.iter().filter(|_| learned)).enumerate() {
+            let (col, count, down) = if i < n { (i, n, 34.0) } else { (i - n, spells.len(), 132.0) };
+            let left = x - count as f32 * 34.0 * u + col as f32 * 68.0 * u;
+            let r = Rect::new(left, plate.y + down * u, 66.0 * u, 92.0 * u);
             if r.contains(self.ui.nav.mouse) && (self.ui.nav.moved || self.ui.nav.click) {
                 self.row = i;
                 chosen = if self.ui.nav.click { Some(i) } else { chosen };
             }
-            let (on, have, mid) = (self.row == i, pack.has(item), r.x + r.w / 2.0);
-            draw_rectangle(r.x, r.y, r.w, r.h, color(if on { pal::EARTH[1] } else { pal::EARTH[0] }));
-            if on {
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 4.0 * u, color(pal::GOLD[1]));
-            }
-            if !have {
-                self.ui.centred("?", mid, r.y + 44.0 * u, 34.0 * u, pal::EARTH[2]);
-                self.ui.centred("not found", mid, r.y + 80.0 * u, 13.0 * u, pal::EARTH[3]);
-                continue;
-            }
-            self.icon(i, mid - 24.0 * u, r.y + 5.0 * u, 2.0 * u, 1.0);
-            self.ui.centred(item.name(), mid, r.y + 66.0 * u, 16.0 * u, if on { pal::GOLD[2] } else { pal::LIGHT });
-            let (note, tint) = match held.iter().position(|&h| h == Some(item)) {
-                Some(0) if two => ("in hand: X", pal::GRASS[4]),
-                Some(1) => ("in hand: V", pal::GRASS[4]),
-                Some(_) => ("in hand", pal::GRASS[4]),
-                None => (purpose(item), pal::ROCK[4]),
-            };
-            self.ui.centred(note, mid, r.y + 82.0 * u, 13.0 * u, tint);
+            self.choice(c, r, self.row == i, u);
         }
-        let hint = match (pack.iter().next().is_some(), two) {
+        let j = &self.room.play.journey;
+        let hint = match (j.pack.iter().next().is_some() || learned, j.hands() > 1) {
             (false, _) => "Empty, so far. There are things out there to be found.",
-            (true, false) => "Choose what to carry.",
+            (true, false) => "Choose what to carry. Esc when done.",
             (true, true) => "Choose two. The newest goes to X. Esc when done.",
         };
-        self.ui.centred(hint, x, y + h / 2.0 - 12.0 * u, 15.0 * u, pal::ROCK[4]);
-        let plate = Rect::new(x - w / 2.0, y - h / 2.0, w, h);
+        self.ui.centred(hint, x, plate.y + h - 10.0 * u, 15.0 * u, pal::ROCK[4]);
         let away = self.ui.nav.click && !plate.contains(self.ui.nav.mouse);
-        if let Some(item) = chosen.map(|i| Item::ALL[i]).filter(|&i| pack.has(i)) {
-            self.room.play.journey.take(item);
+        let have = |i: &usize| items.iter().chain(&spells).nth(*i).is_some_and(|c| c.have);
+        if let Some(i) = chosen.filter(have) {
+            let j = &mut self.room.play.journey;
+            match i.checked_sub(n) {
+                Some(s) => j.ready(Spell::ALL[s]),
+                None => j.take(Item::ALL[i]),
+            }
+            let done = !learned && j.hands() < 2;
             self.keep();
-            // With one hand there is nothing more to decide.
-            if !two {
+            // With one hand and nothing else to choose, that was all.
+            if done {
                 self.resume();
             }
         } else if self.ui.nav.back || away {
             self.resume();
         }
+    }
+
+    fn choice(&self, c: &Choice, r: Rect, on: bool, u: f32) {
+        let mid = r.x + r.w / 2.0;
+        draw_rectangle(r.x, r.y, r.w, r.h, color(if on { pal::EARTH[1] } else { pal::EARTH[0] }));
+        if on {
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, 4.0 * u, color(pal::GOLD[1]));
+        }
+        if !c.have {
+            self.ui.centred("?", mid, r.y + 44.0 * u, 34.0 * u, pal::EARTH[2]);
+            self.ui.centred("not found", mid, r.y + 80.0 * u, 13.0 * u, pal::EARTH[3]);
+            return;
+        }
+        self.icon(c.sign, mid - 24.0 * u, r.y + 5.0 * u, 2.0 * u, 1.0);
+        self.ui.centred(c.name, mid, r.y + 66.0 * u, 16.0 * u, if on { pal::GOLD[2] } else { pal::LIGHT });
+        // Notes are kept inside their box, however long.
+        let size = (13.0 * u).min(13.0 * u * (r.w - 4.0 * u) / self.ui.width(&c.note, 13.0 * u).max(1.0));
+        self.ui.centred(&c.note, mid, r.y + 82.0 * u, size, if c.ready { pal::GRASS[4] } else { pal::ROCK[4] });
     }
 
     /// The ghost speaks a line at a time; then there is a choice to make.

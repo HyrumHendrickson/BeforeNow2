@@ -24,10 +24,11 @@ impl Neighbours {
         self.books.iter().filter(|b| b.room() != self.room).filter_map(|b| Some((b, b.level.as_ref().ok()?)))
     }
 
-    /// Every way of one kind, in this room as it now is and in the others.
-    pub fn ways(&self, here: &Level, kind: Kind) -> Vec<End> {
+    /// Everywhere this kind of way could lead, in this room as it now is and in
+    /// the others.
+    pub fn beyond(&self, here: &Level, kind: Kind) -> Vec<End> {
         let of = |room: &str, lv: &Level| -> Vec<End> {
-            lv.ways().filter(|(_, e)| e.kind == kind).map(|(c, _)| End::new(room, c)).collect()
+            lv.ways().filter(|(_, e)| kind.leads_to(e.kind)).map(|(c, _)| End::new(room, c)).collect()
         };
         let mut all: Vec<End> = self.others().flat_map(|(b, lv)| of(b.room(), lv)).collect();
         all.extend(of(&self.room, here));

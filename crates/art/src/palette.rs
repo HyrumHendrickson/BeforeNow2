@@ -106,3 +106,16 @@ pub const GNEISS: [Rgba; 6] =
 pub const SPRUCE: [Rgba; 5] = [hex(0x0b1a2c), hex(0x112a3a), hex(0x1a3f47), hex(0x28574f), hex(0x41745c)];
 pub const TAR: [Rgba; 6] = [hex(0x16111d), hex(0x2a1d29), hex(0x452e2f), hex(0x654635), hex(0x8a6540), hex(0xb48f5c)];
 pub const COLD: [Rgba; 6] = [hex(0x0b1533), hex(0x122549), hex(0x1b3a60), hex(0x2a5a78), hex(0x4f9a98), hex(0xc4f5da)];
+
+// What is older than any country: hide the colour of deep water, and the
+// bruised violet of whatever is soft in it. Its eyes are the mint of all that
+// is uncanny.
+pub const ABYSS: [Rgba; 7] =
+    [hex(0x080c18), hex(0x101c2c), hex(0x182f3f), hex(0x23474f), hex(0x35655f), hex(0x568a72), hex(0x92b98a)];
+pub const BRUISE: [Rgba; 5] = [hex(0x1a1026), hex(0x35203f), hex(0x5a3557), hex(0x8a5a78), hex(0xc79aa6)];
+
+/// Leaves on the turn, and when they have turned.
+pub const TURNING: [Rgba; 7] =
+    [hex(0x2a3a30), hex(0x45552f), hex(0x6f7030), hex(0xa08a34), hex(0xcfab40), hex(0xecca5c), hex(0xfbea98)];
+pub const AUTUMN: [Rgba; 7] =
+    [hex(0x35242c), hex(0x5e3a2c), hex(0x8d562a), hex(0xbc7a2e), hex(0xdd9f3e), hex(0xf0c25c), hex(0xfbe59a)];

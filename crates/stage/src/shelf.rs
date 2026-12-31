@@ -4,10 +4,14 @@ use std::path::PathBuf;
 use world::{Level, Links};
 
 /// Carried inside the program, for when there is no folder to look in.
-const BUILT_IN: [(&str, &str); 3] = [
+const BUILT_IN: [(&str, &str); 7] = [
     ("meadow.level", include_str!("../../../levels/meadow.level")),
     ("fen.level", include_str!("../../../levels/fen.level")),
     ("fjord.level", include_str!("../../../levels/fjord.level")),
+    ("cottage.level", include_str!("../../../levels/cottage.level")),
+    ("hut.level", include_str!("../../../levels/hut.level")),
+    ("church.level", include_str!("../../../levels/church.level")),
+    ("storehouse.level", include_str!("../../../levels/storehouse.level")),
 ];
 
 const BUILT_IN_LINKS: &str = include_str!("../../../levels/world.links");

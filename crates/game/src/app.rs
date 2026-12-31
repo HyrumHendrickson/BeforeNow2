@@ -4,7 +4,7 @@ use crate::room::Room;
 use crate::settings::Settings;
 use art::{palette as pal, Art};
 use macroquad::prelude::*;
-use sim::{Event, Find, Input, Journey};
+use sim::{foe::Breed, Event, Find, Input, Journey};
 use stage::{keys, load_links, shelf, Book, Nav, Pad, Picker, Screen, Ui};
 use world::{End, Level, Links};
 
@@ -117,8 +117,10 @@ impl App {
             Mode::Journey(slot) => self.journey(slot),
             Mode::Delete(slot) => self.delete(slot),
             Mode::Playing => {
-                let powers = self.room.play.journey.hero.powers;
-                self.pad.draw(&self.ui, powers.has(world::Power::Dash), powers.has(world::Power::Carry));
+                let j = &self.room.play.journey;
+                let extra =
+                    [j.hero.powers.has(world::Power::Dash), j.hands() > 1, j.chant[0].is_some(), j.chant[1].is_some()];
+                self.pad.draw(&self.ui, extra);
                 self.hud();
                 self.rival();
                 self.prompt();
@@ -144,6 +146,8 @@ impl App {
             down: k.down || fingers.down,
             act: k.act || fingers.act,
             act2: k.act2 || fingers.act2,
+            cast: k.cast || fingers.cast,
+            cast2: k.cast2 || fingers.cast2,
             guard: false,
             talk: k.talk || fingers.talk,
             dash: k.dash || fingers.dash,
@@ -163,8 +167,28 @@ impl App {
                 self.say("You wake beside the last fire you sat by.");
             }
             Event::Hurt => self.fade = 0.45,
-            Event::Struck | Event::Seized => {}
-            Event::Roused => self.say("The stone draws breath."),
+            Event::Struck | Event::Seized | Event::Smothered => {}
+            Event::Roused(breed) => self.say(match breed {
+                Breed::Leviathan => "The water goes flat. Then it stands up.",
+                Breed::Elder => "Every bird in the valley goes up at once.",
+                _ => "The stone draws breath.",
+            }),
+            Event::Learned(spell) => {
+                let ready = if self.room.play.journey.chant.contains(&Some(spell)) {
+                    ""
+                } else {
+                    " Make it ready when you next sit by a fire."
+                };
+                self.say(&format!("{}{ready}", camp::lesson(spell)));
+                self.news.1 = 10.0;
+                self.keep();
+            }
+            Event::Unable(spell) => self.say(camp::lacking(spell)),
+            Event::Unlocked => {
+                self.say("The lock turns. It will stay open now.");
+                self.keep();
+            }
+            Event::Door(letter) => self.pass(letter),
             Event::Rest => self.keep(),
             Event::Pack => {
                 self.go(Mode::Camp);
@@ -200,7 +224,7 @@ impl App {
         let here = End::new(&self.room.play.journey.room, letter);
         match self.links.beyond(&here).cloned() {
             Some(End { room, way }) => self.move_to(&room, |j, lv| j.enter(lv, &room, way)),
-            None => self.say("Only cold water down there. This well leads nowhere yet."),
+            None => self.say("This leads nowhere yet."),
         }
     }
 

@@ -17,8 +17,18 @@ fn play(lv: &Level, hero: &mut Hero, inp: Input, secs: f32) -> f32 {
     top
 }
 
-const JUMP: Input =
-    Input { axis: 0.0, jump: true, down: false, act: false, act2: false, talk: false, dash: false, guard: false };
+const JUMP: Input = Input {
+    axis: 0.0,
+    jump: true,
+    down: false,
+    act: false,
+    act2: false,
+    talk: false,
+    dash: false,
+    cast: false,
+    cast2: false,
+    guard: false,
+};
 
 #[test]
 fn full_jump_clears_five_tiles_and_a_tap_does_not() {

@@ -50,6 +50,7 @@ impl Scene<'_> {
             let sign = if let Find::Item(i) = find { i as usize } else { HEART };
             self.held_up(h, sign, t);
         }
+        self.greening(h);
         self.sparks_and_bubbles(h);
         self.drips(h);
     }
@@ -67,6 +68,17 @@ impl Scene<'_> {
             let a = i as f32 / 16.0 * TAU + t * 0.8;
             let far = 17.0 + ((t * 1.4 + rnd(i, 0, 48)).fract()) * 15.0;
             self.mote(1, x + a.cos() * far, y + a.sin() * far, false, fade * 255.0 * (1.0 - (far - 17.0) / 15.0));
+        }
+    }
+
+    /// What a cut gives back: leaves, from the blade to the heart.
+    fn greening(&mut self, h: &Hero) {
+        let Some(t) = self.cast.journey.map(|j| j.greened / 0.5).filter(|&t| t < 1.0) else { return };
+        for i in 0..9 {
+            let s = (t * 1.5 - rnd(i, 0, 62) * 0.5).clamp(0.0, 1.0);
+            let from = (h.x + h.facing * (34.0 + 10.0 * rnd(i, 1, 62)), h.y - 12.0 - 26.0 * rnd(i, 2, 62));
+            let (x, y) = (from.0 + (h.x - from.0) * s * s, from.1 + (h.y - 20.0 - from.1) * s);
+            self.mote(4, x, y - (s * PI).sin() * 10.0, i % 2 == 0, 255.0 * (1.0 - s.powi(4)));
         }
     }
 

@@ -16,6 +16,10 @@ pub enum Near {
     /// A lit fire to rest at.
     Fire,
     Ghost,
+    /// A door that is locked, the same with the key in hand, and an open one.
+    Shut,
+    Lock,
+    Door,
 }
 
 impl Journey {
@@ -27,6 +31,9 @@ impl Journey {
     pub fn near(&self, lv: &Level) -> Option<Near> {
         if self.ghost.is_some_and(|g| g.time > RISE && self.beside(g.grave, EARSHOT)) {
             return Some(Near::Ghost);
+        }
+        if let Some(e) = self.door(lv) {
+            return Some(self.at_door(e));
         }
         let candle = self.holds(Item::Candle);
         let fire = lv.find(Kind::Campfire)?;
@@ -52,7 +59,8 @@ impl Journey {
                 out.push(Event::FireLit);
             }
             Some(Near::Fire) if self.hero.grounded => self.deed = Some((Deed::Sit, 0.0)),
-            Some(Near::Fire | Near::Ashes) | None => {}
+            Some(Near::Lock | Near::Door) => self.go_in(lv, out),
+            Some(Near::Fire | Near::Ashes | Near::Shut) | None => {}
         }
     }
 

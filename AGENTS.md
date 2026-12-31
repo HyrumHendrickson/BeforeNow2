@@ -50,6 +50,7 @@ Art is the first priority. A feature with placeholder art is not finished.
 | Meadow | late afternoon, clear | blue-violet / gold | butterflies, pollen |
 | Swamp | deep night behind mist, truly dark | blue-green / whatever the player brings | fireflies, and pale mint for anything uncanny |
 | Fjord | clear winter night | indigo / the green of the northern lights | warm windows, falling snow |
+| Indoors | any, behind shutters | brown / whatever burns | hearth, lamps, the light at the door |
 
 **Light** comes from the upper left, always.
 
@@ -94,6 +95,9 @@ The rules live in `crates/sim/src/journey.rs` and the files beside it, with test
 - Everyone starts with three hearts (`tune::HEARTS`). Only lives add to them.
 - Fire is hope, and stays lit. Sitting by one heals, saves, and makes it the fire where the fallen wake, still seated. Lighting one does none of this: the player has to sit down.
 - Harm puts the candle out. Never put it out for a reason the player could not see coming.
+- The key opens a building for good; it need not be carried after that.
+- Incantations are to the mind what items are to the hands: known for good, one ready at a time (two, once a ghost makes room), changed only by a fire. Each is learned from something great that was beaten, and each costs something: the flame, a heart (never the last), or nerve. One that is never said, like ripening, works for as long as it is kept ready.
+- A heart is three berries. What heals other than a fire goes through `Journey::grow`, so the next lost heart can be seen growing: each berry green, then red. A cut with ripening is half a berry (`tune::RIPE`); the relic grows them steadily. What has grown is never lost to harm.
 - Ghosts are persons, not pick-ups. The player may always say no.
 - A swing is thrown with the whole body. What the hero does with an item is painted as one figure in `crates/art/src/hero/`, never as an item moving over a still hero.
 - Whatever takes a moment is a `Deed` (`crates/sim/src/journey/deeds.rs`): one at a time, on one clock, with a pose of its own. Everything the hero does should be seen being done, so a new action needs a new deed, not a new timer.
@@ -107,8 +111,11 @@ The rules live in `crates/sim/src/foe.rs` and the files beside it. Where creatur
 
 - A creature is placed in a level like anything else, and keeps to the level ground it stands on.
 - Every blow has three parts: `Wind`, `Strike`, `Spent`. The wind-up is announced by a pose readable in silhouette, before it can hurt. While spent, the creature is open to an answer. A new attack is a new `Blow`, not a new state.
-- Each breed asks one question that no other does. The scarecrow: can you keep an eye on it? The troll: can you wait for your moment?
+- Each breed asks one question that no other does. The scarecrow: can you keep an eye on it? The troll: can you wait for your moment? The elder tree: can you stand your ground, and still watch it?
 - A blow from a creature throws the hero back; only the place itself sets them on safe ground. A shield stops blows from ahead, but never an open hand.
+- Sitting by a fire puts every creature in the room back in its place, whole. The great ones too, unless they are beaten.
+- What a great creature teaches is `Breed::teaches`. What else changes when one falls should be something the player can see: the leviathan's end puts out the fires in the fen.
+- Something large is made of several `Foe`s with one home, and one of them conducts (`foe/leviathan.rs`). Long limbs are strung from round segments along a curve, never from a turned picture.
 - Great creatures (`Breed::great`) sleep until music wakes them. Once woken they stay awake, so that whoever woke one with the pipes can go and fetch a sword. Beaten, they stay beaten, and leave a life.
 - Never put a creature where a ghost is spoken with, or on the only way past before there is anything to fight it with, unless it can be outrun.
 
@@ -154,8 +161,8 @@ Coordinates are tiles from the top left, starting at 0 0, and y grows downwards.
 New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` (or `fjord`) for another background.
 
 **Things that behave**
-- **Every room needs** one `campfire`, at least one `waterfall` to arrive by, and at least one `well` to leave by. `loom check` says what is missing, and that these can be reached without powers.
-- Some things take a last word that says which: `place grave 40 28 swim` (`dash`, `leap`, `cling`, `swim`, `carry`), `place item 12 28 shield` (`pipes`, `candle`, `sword`, `shield`, `boomerang`). `set X Y WHICH` changes it later. `loom rooms` lists where every one of them can be found.
+- **Every room needs** (unless it is the inside of a building) one `campfire`, at least one `waterfall` to arrive by, and at least one `well` to leave by. `loom check` says what is missing, and that these can be reached without powers.
+- Some things take a last word that says which: `place grave 40 28 swim` (`dash`, `leap`, `cling`, `swim`, `carry`, `chant`), `place item 12 28 shield` (`pipes`, `candle`, `sword`, `shield`, `boomerang`, `key`, `relic`). `set X Y WHICH` changes it later. `loom rooms` lists where every one of them can be found.
 - `item` floats, so it needs no floor. It is picked up by touch, or by the boomerang.
 - A grave may lie behind any power but its own. Items may lie behind any.
 - Passages go one way: into a `well`, and out of a `waterfall` somewhere else. Join them with `loom link ROOM WELL ROOM WATERFALL`; `loom rooms` shows the whole world, and says if some room has no way back. Several wells may share a waterfall.
@@ -165,6 +172,9 @@ New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biom
 - `campfire`: think of the walk to it. A candle has to get here from the last fire without a scratch, so that walk is the room's first challenge.
 - `vent` stands on the floor of a pool or on land. Its fire is about three tiles tall and rises from the water's surface. Vents in different columns burn at different times. Leave a way past that needs only patience.
 - `wisp` floats anywhere, needs no floor, and flees the hero. Put it where the player will look, over water or beyond a ledge, not where they must go.
+- `elder` is a tree 24 tiles wide and 19 high. Give it 45 level tiles with nothing over them, since it cannot move and the hero must.
+- `leviathan` stands on a bridge of planks over water at least 12 deep, with 36 tiles of bridge and 15 clear above it. Nothing is seen of it until the pipes are played.
+- A building (`cottage`, `hut`, `stavkirke`, `stabbur`) with a letter can be entered, as in `place cottage 21 39 c`. Without one it is scenery. Make a room for it with `biome indoors`, a `doorway` inside, thick `ground` for walls, and `loom link meadow c cottage a`, which joins the two both ways. Such a room needs no fire, well or waterfall.
 - `scarecrow` goes up to 9 tiles either way over level ground, whenever the hero looks away. It is slower than a run.
 - `cypress` may stand in water. It is 22 tiles tall and up to 11 wide.
 - `hut` has a deck exactly three tiles above its feet. To make it standable, fill planks there, from four tiles left of the hut to four tiles right.

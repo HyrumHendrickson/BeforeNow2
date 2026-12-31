@@ -20,8 +20,8 @@ pub struct Pad {
 
 impl Pad {
     /// Where the buttons are: left, right, down, jump, pause, use, talk, dash,
-    /// and use for the second hand.
-    fn spots() -> [(Vec2, f32); 9] {
+    /// use for the second hand, and the two incantations.
+    fn spots() -> [(Vec2, f32); 11] {
         let r = (screen_width().min(screen_height()) * 0.085).clamp(26.0, 46.0);
         let (w, y) = (screen_width(), screen_height() - r * 1.5);
         [
@@ -34,6 +34,8 @@ impl Pad {
             (vec2(w - r * 3.9, y - r * 2.4), r),
             (vec2(w - r * 1.5, y - r * 4.8), r),
             (vec2(w - r * 3.9, y - r * 4.8), r),
+            (vec2(r * 1.5, y - r * 2.4), r),
+            (vec2(r * 3.9, y - r * 2.4), r),
         ]
     }
 
@@ -54,6 +56,8 @@ impl Pad {
             talk: held(6),
             dash: held(7),
             act2: held(8),
+            cast: held(9),
+            cast2: held(10),
             guard: false,
         }
     }
@@ -69,21 +73,28 @@ impl Pad {
         self.seen
     }
 
-    /// Some buttons only show once there is a dash, or a second hand.
-    pub fn draw(&self, ui: &Ui, dash: bool, second: bool) {
+    /// Some buttons only show once there is a use for them: the dash, the
+    /// second hand, and each incantation.
+    pub fn draw(&self, ui: &Ui, [dash, second, cast, cast2]: [bool; 4]) {
         if !self.seen {
             return;
         }
         let cream = color(art::color::fade(pal::LIGHT, 190));
         for (i, (c, r)) in Pad::spots().into_iter().enumerate() {
-            if (i == 7 && !dash) || (i == 8 && !second) {
+            if [(7, dash), (8, second), (9, cast), (10, cast2)].contains(&(i, false)) {
                 continue;
             }
             draw_circle(c.x, c.y, r, color(art::color::fade(pal::DEEP, 110)));
             draw_circle_lines(c.x, c.y, r, 2.0, cream);
             if i > 4 {
                 let size = (r * 0.62).round();
-                ui.centred(["use", "talk", "dash", "use 2"][i - 5], c.x, c.y + size * 0.32, size, pal::LIGHT);
+                ui.centred(
+                    ["use", "talk", "dash", "use 2", "cast", "cast 2"][i - 5],
+                    c.x,
+                    c.y + size * 0.32,
+                    size,
+                    pal::LIGHT,
+                );
                 continue;
             }
             let (a, s) = (r * 0.42, Ui::unit());

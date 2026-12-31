@@ -10,6 +10,7 @@ mod level;
 mod links;
 mod lint;
 mod power;
+mod spell;
 mod tag;
 
 pub use clip::Clip;
@@ -20,6 +21,7 @@ pub use level::{Entity, Level};
 pub use links::{End, Links};
 pub use lint::{lint, Issue};
 pub use power::{Power, Powers};
+pub use spell::{Spell, Spells};
 pub use tag::Tag;
 
 /// Width and height of one tile, in game pixels.

@@ -85,8 +85,10 @@ impl Hero {
     }
 
     /// Held by something, while their own time goes on.
-    pub(crate) fn carry(&mut self, inp: Input) {
+    pub(crate) fn carry(&mut self, lv: &Level, inp: Input) {
         self.clock += DT;
+        self.soak(lv);
+        self.drowning = 0.0;
         self.hurt += DT;
         (self.held, self.dash_held) = (inp.jump, inp.dash);
         (self.vx, self.vy, self.grounded, self.dashing, self.guard) = (0.0, 0.0, false, 0.0, false);

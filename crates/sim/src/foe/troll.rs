@@ -1,13 +1,8 @@
 //! He sat down to rest and the sun came up. Music gets him to his feet. His
 //! hide is stone, except in the moment after a blow, when he is spent.
 
-use super::{Act, Blow, Foe, Shot};
+use super::{ease, Act, Blow, Breed, Foe, Shot};
 use crate::{tune::*, Hero};
-
-fn ease(a: f32, b: f32, t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    a + (b - a) * t * t * (3.0 - 2.0 * t)
-}
 
 /// How long each part of a blow takes: winding up, striking, and spent.
 pub fn timing(blow: Blow) -> (f32, f32, f32) {
@@ -17,6 +12,13 @@ pub fn timing(blow: Blow) -> (f32, f32, f32) {
         Blow::Hurl => (0.80, 0.16, 1.20),
         Blow::Rock => (1.05, 0.16, 0.80),
         Blow::Swipe => (0.5, 0.1, 0.5),
+        Blow::Lash => (0.85, 0.22, 1.75),
+        Blow::Drown => (2.1, 0.22, 0.7),
+        Blow::Bite => (0.70, 0.22, 1.50),
+        Blow::Breath => (1.05, 1.90, 2.60),
+        Blow::Roots => (0.60, 1.00, 0.90),
+        Blow::Shed => (0.75, 0.50, 0.90),
+        Blow::Rake => (0.85, 0.95, 1.10),
     }
 }
 
@@ -39,8 +41,10 @@ pub fn hand(act: Act, t: f32) -> Option<(f32, f32)> {
 
 impl Foe {
     /// Everything is quicker once he has had half of what he can take.
-    fn haste(&self) -> f32 {
-        if self.whole() <= 0.5 {
+    pub(super) fn haste(&self) -> f32 {
+        if self.breed == Breed::Bough {
+            self.pace
+        } else if self.whole() <= 0.5 {
             0.78
         } else {
             1.0
@@ -61,6 +65,9 @@ impl Foe {
     }
 
     pub fn hand(&self) -> Option<(f32, f32)> {
+        if self.breed == Breed::Tentacle {
+            return Some(self.tip);
+        }
         hand(self.act, self.share()).map(|(x, y)| (self.x + x * self.facing, self.y - y))
     }
 
@@ -120,8 +127,12 @@ impl Foe {
         self.landed = self.act == Act::Wind(Blow::Rock);
     }
 
-    /// Has the hero in his hand. He throws them where there is most room.
+    /// Has the hero in its grasp. The troll throws them where there is most
+    /// room; an arm does one thing or the other by turns.
     pub(crate) fn grip(&mut self) {
+        if self.breed == Breed::Tentacle {
+            return self.begin(Act::Wind(if self.turns % 2 == 0 { Blow::Drown } else { Blow::Hurl }));
+        }
         self.begin(Act::Wind(Blow::Hurl));
         self.facing = if self.x - self.span.0 > self.span.1 - self.x { -1.0 } else { 1.0 };
     }

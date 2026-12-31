@@ -141,7 +141,12 @@ fn told(event: Event) -> Option<String> {
         Event::FireLit => "the fire is lit".into(),
         Event::Hurt | Event::Struck => "hurt".into(),
         Event::Seized => "caught".into(),
-        Event::Roused => "something great wakes".into(),
+        Event::Smothered => "dragged under".into(),
+        Event::Roused(_) => "something great wakes".into(),
+        Event::Learned(s) => format!("learned: {}", s.name()),
+        Event::Unable(s) => format!("cannot say {} now", s.name()),
+        Event::Unlocked => "unlocked".into(),
+        Event::Door(c) => format!("door {c}: in the game this leads on"),
         Event::Fall => "the last heart is gone".into(),
         _ => return None,
     })

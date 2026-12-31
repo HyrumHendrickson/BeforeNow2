@@ -12,8 +12,18 @@ fn room(lines: &[&str]) -> Level {
     lv
 }
 
-const NONE: Input =
-    Input { axis: 0.0, jump: false, down: false, act: false, act2: false, talk: false, dash: false, guard: false };
+const NONE: Input = Input {
+    axis: 0.0,
+    jump: false,
+    down: false,
+    act: false,
+    act2: false,
+    talk: false,
+    dash: false,
+    cast: false,
+    cast2: false,
+    guard: false,
+};
 const TALK: Input = Input { talk: true, ..NONE };
 const ACT: Input = Input { act: true, talk: false, ..TALK };
 const RIGHT: Input = Input { axis: 1.0, talk: false, ..TALK };
@@ -234,4 +244,7 @@ fn a_boomerang_comes_back_with_what_it_met() {
     assert!(j.boomerang.is_none());
 }
 
+mod clearing;
 mod fights;
+mod lake;
+mod magic;

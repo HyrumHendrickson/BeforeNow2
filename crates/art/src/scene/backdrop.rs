@@ -1,9 +1,9 @@
 //! What lies behind the playfield, and the air in front of it.
 
-use super::Scene;
+use super::{Scene, Tex};
+use crate::indoors::{WALL_H, WALL_W};
 use crate::noise::rnd;
 use crate::sky::SKY_H;
-use crate::theme::theme;
 use crate::Id;
 use world::Biome;
 
@@ -14,6 +14,7 @@ impl Scene<'_> {
             Biome::Meadow => self.meadow(),
             Biome::Swamp => self.swamp(),
             Biome::Fjord => self.fjord(),
+            Biome::Indoors => self.walls(),
         }
     }
 
@@ -28,6 +29,17 @@ impl Scene<'_> {
         self.layer(Id::Woods, h - 192.0, 0.34, 0.0);
         self.layer(Id::Thicket, h - 192.0, 0.55, 0.0);
         Id::Sky
+    }
+
+    /// A wall is part of the room, and moves with it.
+    fn walls(&mut self) -> Id {
+        let v = self.view;
+        for y in (v.y.div_euclid(WALL_H)..=(v.y + v.h).div_euclid(WALL_H)).map(|r| r * WALL_H) {
+            for x in (v.x.div_euclid(WALL_W)..=(v.x + v.w).div_euclid(WALL_W)).map(|c| c * WALL_W) {
+                self.put(Tex::Art(Id::Timbers), [0, 0, WALL_W, WALL_H], x, y, false, 255);
+            }
+        }
+        Id::Timbers
     }
 
     fn swamp(&mut self) -> Id {
@@ -78,6 +90,7 @@ impl Scene<'_> {
                 self.layer(Id::Mist, h - 130.0, 1.15, 300.0 - t * 8.0);
             }
             Biome::Fjord => self.snowfall(),
+            Biome::Indoors => {}
         }
     }
 
@@ -87,7 +100,8 @@ impl Scene<'_> {
             return;
         }
         let (v, t) = (self.view, self.view.time);
-        let dark = theme(self.lv.biome).dark.is_some();
+        // Indoors it is only dust, however dark.
+        let dark = self.lv.biome == Biome::Swamp;
         for i in 0..36 {
             let (px, py) = (rnd(i, 0, 14) * 900.0, rnd(i, 1, 14) * 600.0);
             let near = 0.8 + 0.5 * rnd(i, 2, 14);

@@ -6,7 +6,7 @@ A pixel art metroidvania set in a folklore countryside: hedgerows and hill farms
 
 Three journeys can be kept side by side. Each is written down at every fire, in `journey-1.txt` to `journey-3.txt` beside the `levels` folder. To be rid of one, press its delete button, or Delete, where you choose a journey.
 
-You set out with nothing. Out there are **pipes** that wake the dead, a **candle** that carries fire, a **sword**, a **shield** and a **boomerang**, and you can hold one of them at a time. Campfires are where you change your mind, but all but one are cold, and a candle goes out at the first knock. Here and there is a grave, and in each grave somebody who can teach you what they once could: to dash, to leap, to climb, to swim, or to hold two things at once.
+You set out with nothing. Out there are **pipes** that wake the dead, a **candle** that carries fire, a **sword**, a **shield**, a **boomerang**, a **key** to the houses and a **relic** that heals, and you can hold one of them at a time. Campfires are where you change your mind, but all but one are cold, and a candle goes out at the first knock. Here and there is a grave, and in each grave somebody who can teach you what they once could: to dash, to leap, to climb, to swim, to hold two things at once, or to keep two incantations in mind.
 
 You begin with three hearts. The same ghost or item may wait in several places; find one, and every other becomes another heart. When you fall, you wake at the last fire you sat by.
 
@@ -14,9 +14,15 @@ Not everything out there is friendly. Keep an eye on the scarecrows. And if you 
 
 ![A troll, awake](docs/troll.png)
 
+The great ones each know a word, and whoever beats them learns it. One is a tree, not far from where you begin. Another is in the fen, under the lake, where the water is too still.
+
+![The leviathan](docs/leviathan.png)
+
+![The elder tree](docs/elder.png)
+
 ![Speaking with a ghost](docs/ghost.png)
 
-**Early days.** There are three places, joined in a loop, two kinds of creature, and a level editor to make more. More creatures, puzzles and sound come next; [TODO.md](TODO.md) has the plan.
+**Early days.** There are three places, joined in a loop, four houses to look into, a few creatures, and a level editor to make more. More creatures, puzzles and sound come next; [TODO.md](TODO.md) has the plan.
 
 | | |
 | --- | --- |
@@ -41,9 +47,10 @@ Every journey starts in the meadow and goes on down its wells: jump into one, an
 | Space, Z, W or Up | jump; hold to jump higher |
 | Down + jump | drop through a plank |
 | Jump, Down | in deep water, up and down, once you can swim |
-| X or J | use what you hold: swing, play, throw; keep it down to hold up the shield |
+| X or J | use what you hold: swing, play, throw, unlock; keep it down to hold up the shield |
 | V or L | the same for your other hand, once you have the use of it |
 | E | light, sit by a fire, open your pack while sitting, speak |
+| Q, R | say an incantation, and the second, once you know any |
 | C, K or Shift | dash, once a ghost has taught you |
 | Esc or P | pause |
 

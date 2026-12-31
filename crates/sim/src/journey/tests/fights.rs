@@ -1,7 +1,7 @@
 //! Fights, played out.
 
 use super::*;
-use crate::foe::{Act, Blow, Sort};
+use crate::foe::{Act, Blow, Breed, Sort};
 use crate::Saved;
 
 /// A long level room with somebody in the middle of it, far from the fire.
@@ -21,7 +21,7 @@ fn before_the_troll(lv: &Level) -> Journey {
     j
 }
 
-fn until(j: &mut Journey, lv: &Level, inp: Input, most: f32, done: impl Fn(&Journey) -> bool) -> Vec<Event> {
+pub(super) fn until(j: &mut Journey, lv: &Level, inp: Input, most: f32, done: impl Fn(&Journey) -> bool) -> Vec<Event> {
     let mut seen = vec![];
     for _ in 0..(most / DT) as i32 {
         if done(j) {
@@ -95,7 +95,7 @@ fn music_wakes_the_troll_and_he_stays_awake() {
     hold(&mut j, &lv, ACT, 1.0);
     assert_eq!(j.foes[0].act, Act::Still, "a sword only taps on him");
     j.take(Item::Pipes);
-    assert_eq!(hold(&mut j, &lv, ACT, TUNE + 0.2), [Event::Roused]);
+    assert_eq!(hold(&mut j, &lv, ACT, TUNE + 0.2), [Event::Roused(Breed::Troll)]);
     assert!(j.astir(lv.at(45, 17).unwrap()));
     // Whoever has to go and fetch a sword finds him still up.
     let j = Saved::parse(&Saved::of(&j).to_text()).unwrap().resume(&lv);
@@ -187,4 +187,22 @@ fn he_can_be_beaten_and_leaves_a_life() {
     assert_eq!((j.foes[0].act, j.life), (Act::Beaten, HEARTS + 1), "he had {} left", j.foes[0].health);
     let k = Saved::parse(&Saved::of(&j).to_text()).unwrap().resume(&lv);
     assert!(k.foes.is_empty() && !k.astir(lv.at(45, 17).unwrap()), "he is only stone now");
+}
+
+#[test]
+fn resting_puts_every_creature_back() {
+    let mut lv = arena("place troll 45 17");
+    Cmd::parse("place scarecrow 25 17").unwrap().apply(&mut lv).unwrap();
+    let mut j = before_the_troll(&lv);
+    let of = |j: &Journey, b: Breed| j.foes.iter().find(|f| f.breed == b).map(|f| (f.act, f.health, f.x));
+    let (troll, crow) = (of(&j, Breed::Troll), of(&j, Breed::Scarecrow));
+    for f in &mut j.foes {
+        f.health = if f.breed == Breed::Troll { 3 } else { 0 };
+        f.x += 30.0;
+        f.begin(if f.breed == Breed::Troll { Act::Ready } else { Act::Beaten });
+    }
+    j.hearts = 1;
+    assert_eq!(hold(&mut j, &lv, TALK, 1.0), [Event::Rest]);
+    assert_eq!(of(&j, Breed::Troll), troll, "awake, but whole again and where he began");
+    assert_eq!(of(&j, Breed::Scarecrow), crow);
 }

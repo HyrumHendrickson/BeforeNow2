@@ -14,7 +14,7 @@ pub fn check(lv: &Level) -> Vec<Issue> {
     let far = |e: &&Entity| !plain.has(e.x, e.y) && lv.floor(e.x, e.y + 1);
     for e in lv.entities.iter().filter(far) {
         let (means, how) = match e.kind {
-            Kind::Campfire | Kind::Well => (None, "without powers".to_string()),
+            Kind::Campfire | Kind::Well | Kind::Doorway => (None, "without powers".to_string()),
             Kind::Item => (Some(Powers::EVERY), "even with every power".into()),
             Kind::Grave => {
                 let mut others = Powers::default();
@@ -30,7 +30,7 @@ pub fn check(lv: &Level) -> Vec<Issue> {
         }
     }
     out.extend(traps(lv, &plain, false, ""));
-    for p in Power::ALL {
+    for p in Power::ALL.into_iter().filter(|p| p.moves()) {
         let mut one = Powers::default();
         one.give(p);
         out.extend(traps(lv, &Reach::from_spawn(lv, one), p == Power::Swim, &format!(" with only {}", p.name())));
@@ -44,9 +44,10 @@ pub fn check(lv: &Level) -> Vec<Issue> {
     out
 }
 
-/// Places a hero can get into, but not from there to any well.
+/// Places a hero can get into, but not from there out of the room.
 fn traps(lv: &Level, reach: &Reach, swims: bool, how: &str) -> Vec<Issue> {
-    let wells: Vec<_> = lv.entities.iter().filter(|e| e.kind == Kind::Well).map(|e| (e.x, e.y)).collect();
+    let wells: Vec<_> =
+        lv.entities.iter().filter(|e| matches!(e.kind, Kind::Well | Kind::Doorway)).map(|e| (e.x, e.y)).collect();
     if wells.is_empty() {
         return vec![];
     }
@@ -57,7 +58,10 @@ fn traps(lv: &Level, reach: &Reach, swims: bool, how: &str) -> Vec<Issue> {
     let joined = |a: &(i32, i32), b: &(i32, i32)| a.1 == b.1 && a.0 + 1 == b.0;
     let runs = stuck.chunk_by(joined).map(|run| {
         let ((x, y), (last, _)) = (run[0], run[run.len() - 1]);
-        Issue { at: Some((x, y)), text: format!("a hero{how} is stuck at x {x} to {last}, y {y}: no way on to a well") }
+        Issue {
+            at: Some((x, y)),
+            text: format!("a hero{how} is stuck at x {x} to {last}, y {y}: no way on to a way out"),
+        }
     });
     runs.collect()
 }
@@ -69,11 +73,12 @@ pub fn gated(lv: &Level) -> Vec<String> {
     if lv.spawn().is_none() || plain.is_empty() {
         return vec![];
     }
-    let with = Power::ALL.map(|p| {
+    let one = |p: Power| {
         let mut one = Powers::default();
         one.give(p);
         (p, Reach::from_spawn(lv, one))
-    });
+    };
+    let with: Vec<_> = Power::ALL.into_iter().filter(|p| p.moves()).map(one).collect();
     plain
         .into_iter()
         .map(|(x, y, w)| {

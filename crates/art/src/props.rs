@@ -223,7 +223,7 @@ fn thatch(img: &mut Image) {
 pub const MOTE: i32 = 8;
 
 pub fn motes() -> Image {
-    let mut img = Image::new(MOTE * 10, MOTE);
+    let mut img = Image::new(MOTE * 12, MOTE);
     img.put(3, 3, fade(LIGHT, 220));
     for (x, y, a) in
         [(11, 3, 255), (12, 3, 255), (11, 4, 255), (12, 4, 255), (10, 3, 90), (13, 4, 90), (11, 2, 90), (12, 5, 90)]
@@ -248,5 +248,9 @@ pub fn motes() -> Image {
     img.rect(67, 3, 2, 2, WISP[2]);
     img.rect(75, 3, 2, 2, FALLS[4]);
     img.put(75, 2, FALLS[3]);
+    img.rect(81, 3, 4, 2, AUTUMN[4]);
+    img.rect(82, 4, 4, 1, AUTUMN[3]);
+    img.rect(90, 3, 3, 3, EARTH[3]);
+    img.rect(90, 3, 2, 1, EARTH[5]);
     img
 }

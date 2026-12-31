@@ -4,20 +4,18 @@
 //! What tells one breed from another is when it chooses which blow.
 
 use crate::{tune::*, Hero};
-use world::{Entity, Kind, Level, TILE};
+use world::{Entity, Level, TILE};
 
+mod breed;
+pub mod elder;
+pub mod leviathan;
 mod scarecrow;
 mod shot;
 pub mod troll;
 
+pub use breed::Breed;
 pub use scarecrow::{ALOFT, HOP};
 pub use shot::{Shot, Sort, SHARDS};
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Breed {
-    Scarecrow,
-    Troll,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Blow {
@@ -30,6 +28,19 @@ pub enum Blow {
     Hurl,
     /// A boulder, thrown.
     Rock,
+    /// An arm brought down along the ground.
+    Lash,
+    /// Pulled under, held there, and let go.
+    Drown,
+    Bite,
+    /// Fire, drawn along the ground towards itself.
+    Breath,
+    /// Spikes out of the earth, under whoever stands on it.
+    Roots,
+    /// A crown shaken until something falls out.
+    Shed,
+    /// A bough brought down, and dragged in along the ground.
+    Rake,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -45,6 +56,11 @@ pub enum Act {
     /// Knocked back.
     Reel,
     Beaten,
+}
+
+pub(crate) fn ease(a: f32, b: f32, t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    a + (b - a) * t * t * (3.0 - 2.0 * t)
 }
 
 /// A box in the level: left, top, right, bottom.
@@ -68,6 +84,12 @@ pub struct Foe {
     /// Seconds since something hurt it, and since something only rang on it.
     pub struck: f32,
     pub rang: f32,
+    /// Where the end of an arm is, or a head on a long neck.
+    pub tip: (f32, f32),
+    /// Seconds since it was put here.
+    pub life: f32,
+    /// Where its blow is meant to land.
+    aim: f32,
     /// The cell it was placed in.
     pub home: (i32, i32),
     /// Whether this blow has already landed.
@@ -78,12 +100,34 @@ pub struct Foe {
     turns: u32,
     /// The level ground it keeps to.
     span: (f32, f32),
+    /// For a limb: how long its blows take, as a share of the usual.
+    pace: f32,
 }
 
 impl Foe {
     /// Every creature placed in a level, each where it was put.
     pub fn all(lv: &Level) -> Vec<Foe> {
-        lv.entities.iter().filter_map(|e| Some(Foe::new(lv, e, Breed::of(e.kind)?))).collect()
+        let mut all = vec![];
+        for (e, breed) in lv.entities.iter().filter_map(|e| Some((e, Breed::of(e.kind)?))) {
+            all.push(Foe::new(lv, e, breed));
+            if breed == Breed::Leviathan {
+                all.extend(leviathan::ARMS.map(|dx| {
+                    let mut arm = Foe::new(lv, e, Breed::Tentacle);
+                    arm.x += dx;
+                    arm.surface();
+                    arm
+                }));
+            }
+            if breed == Breed::Elder {
+                all.extend([-1.0, 1.0].map(|way| {
+                    let mut bough = Foe::new(lv, e, Breed::Bough);
+                    bough.facing = way;
+                    bough.tip = (bough.x + way * 96.0, bough.y - 130.0);
+                    bough
+                }));
+            }
+        }
+        all
     }
 
     fn new(lv: &Level, e: &Entity, breed: Breed) -> Foe {
@@ -92,10 +136,14 @@ impl Foe {
         let open = |x: i32| lv.contains(x, row) && lv.floor(x, row + 1) && (0..tall).all(|k| !lv.solid(x, row - k));
         let walk = |way: i32| (1..=range).take_while(|d| open(e.x + way * d)).last().unwrap_or(0) * TILE;
         let x = (e.x * TILE + TILE / 2) as f32;
-        Foe {
+        let y = ((row + 1) * TILE) as f32;
+        let mut foe = Foe {
             breed,
             x,
-            y: ((row + 1) * TILE) as f32,
+            y,
+            tip: (x, y),
+            life: 0.0,
+            aim: x,
             facing: if breed == Breed::Scarecrow { -1.0 } else { 1.0 },
             act: Act::Still,
             time: 0.0,
@@ -106,17 +154,25 @@ impl Foe {
             landed: false,
             roused: false,
             turns: 0,
+            pace: 1.0,
             span: ((x - walk(-1) as f32 + half).min(x), (x + walk(1) as f32 - half).max(x)),
-        }
+        };
+        foe.surface();
+        foe
     }
 
     pub fn step(&mut self, hero: &Hero, shots: &mut Vec<Shot>) {
         self.time += DT;
+        self.life += DT;
         self.struck += DT;
         self.rang += DT;
         match self.breed {
             Breed::Scarecrow => self.haunt(hero),
             Breed::Troll => self.rage(hero, shots),
+            Breed::Leviathan => self.loom(hero, shots),
+            Breed::Tentacle => self.writhe(hero),
+            Breed::Elder => self.brood(hero, shots),
+            Breed::Bough => self.reach_up(),
         }
     }
 
@@ -141,10 +197,25 @@ impl Foe {
         moved
     }
 
-    /// The part of it that can be struck.
-    pub fn body(&self) -> Area {
-        let (w, h) = if self.breed == Breed::Troll { (36.0, 124.0) } else { (11.0, 62.0) };
-        (self.x - w, self.y - h, self.x + w, self.y)
+    /// The parts of it that can be struck.
+    pub fn body(&self) -> Vec<Area> {
+        let round = |(x, y): (f32, f32), w: f32, h: f32| (x - w, y - h, x + w, y + h);
+        let (x, y) = (self.x, self.y);
+        match self.breed {
+            Breed::Troll => vec![(x - 36.0, y - 124.0, x + 36.0, y)],
+            Breed::Scarecrow => vec![(x - 11.0, y - 62.0, x + 11.0, y)],
+            Breed::Elder => vec![(x - 34.0, y - 100.0, x + 34.0, y)],
+            Breed::Bough => vec![],
+            Breed::Leviathan => vec![round(self.tip, 40.0, 34.0)],
+            // What stands out of the water, and what lies along the ground.
+            Breed::Tentacle => {
+                let (a, b) = (x.min(self.tip.0), x.max(self.tip.0));
+                let low = self.tip.1 > y - 40.0 && self.tip.1 < y + 8.0;
+                let mut all = vec![(x - 15.0, self.tip.1.max(y - 70.0).min(y), x + 15.0, y)];
+                all.extend(low.then_some((a, y - 30.0, b, y)));
+                all
+            }
+        }
     }
 
     /// Where its blow lands at this moment, if it does.
@@ -157,21 +228,35 @@ impl Foe {
                 let (x, y) = self.hand()?;
                 return Some((x - 17.0, y - 17.0, x + 17.0, y + 17.0));
             }
-            Blow::Hurl | Blow::Rock => return None,
+            Blow::Lash if self.share() > 0.45 => (10.0, 138.0, 24.0, 0.0),
+            Blow::Bite => {
+                let (x, y) = self.tip;
+                return Some((x - 36.0, y - 24.0, x + 36.0, y + 30.0));
+            }
+            Blow::Rake if self.breed == Breed::Bough && self.share() > 0.16 => {
+                return Some((self.tip.0 - 20.0, self.y - 32.0, self.tip.0 + 20.0, self.y));
+            }
+            Blow::Roots | Blow::Shed | Blow::Rake => return None,
+            Blow::Hurl | Blow::Rock | Blow::Lash | Blow::Drown | Blow::Breath => return None,
         };
         let (a, b) = (self.x + near * self.facing, self.x + far * self.facing);
         Some((a.min(b), self.y - high, a.max(b), self.y - low))
     }
 
-    /// Is hit by someone at `from`. It may only ring on it.
-    pub(crate) fn hit(&mut self, from: f32) {
-        if self.breed == Breed::Troll && !self.open() {
+    /// Is hit by someone at `from`, for `much`. It may only ring on it,
+    /// unless it is the kind of blow that goes `through`.
+    pub(crate) fn hit(&mut self, from: f32, much: i32, through: bool) {
+        // Nothing gets at the head while it has an arm to put in the way.
+        if !(self.open() || through && self.breed == Breed::Troll) {
             self.rang = 0.0;
             return;
         }
-        self.health -= 1;
+        // Old wood burns well.
+        self.health -= if through && self.breed == Breed::Elder { much * 2 } else { much };
         self.struck = 0.0;
-        self.roused = true;
+        if self.breed == Breed::Scarecrow {
+            self.roused = true;
+        }
         if self.health <= 0 {
             self.begin(Act::Beaten);
         } else if self.breed == Breed::Scarecrow {
@@ -185,11 +270,26 @@ impl Foe {
         match self.breed {
             Breed::Scarecrow => self.act != Act::Beaten,
             Breed::Troll => matches!(self.act, Act::Spent(_)),
+            Breed::Bough => false,
+            Breed::Tentacle | Breed::Elder => !matches!(self.act, Act::Still | Act::Waking | Act::Beaten),
+            Breed::Leviathan => self.roused && !matches!(self.act, Act::Waking | Act::Beaten),
         }
+    }
+
+    /// Whether it can be met with at all: neither asleep nor beaten.
+    pub(crate) fn about(&self) -> bool {
+        self.act != Act::Beaten
+            && self.breed != Breed::Bough
+            && (self.breed == Breed::Scarecrow || !matches!(self.act, Act::Still | Act::Waking))
     }
 
     pub fn whole(&self) -> f32 {
         self.health.max(0) as f32 / self.breed.health() as f32
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_turns(&mut self, n: u32) {
+        self.turns = n;
     }
 
     /// Begins to wake, whatever it was before.
@@ -200,36 +300,5 @@ impl Foe {
     /// Awake already, and waiting.
     pub(crate) fn wait(&mut self) {
         self.begin(Act::Ready);
-    }
-}
-
-impl Breed {
-    pub fn of(kind: Kind) -> Option<Breed> {
-        match kind {
-            Kind::Scarecrow => Some(Breed::Scarecrow),
-            Kind::Troll => Some(Breed::Troll),
-            _ => None,
-        }
-    }
-
-    /// One of a kind: it is woken once, and once beaten stays beaten.
-    pub fn great(self) -> bool {
-        self == Breed::Troll
-    }
-
-    fn health(self) -> i32 {
-        match self {
-            Breed::Scarecrow => CROW_HEALTH,
-            Breed::Troll => TROLL_HEALTH,
-        }
-    }
-
-    /// Half its width in pixels, its height in tiles, and how many tiles it
-    /// will go from where it was placed.
-    fn build(self) -> (f32, i32, i32) {
-        match self {
-            Breed::Scarecrow => (8.0, 3, 9),
-            Breed::Troll => (24.0, 5, 40),
-        }
     }
 }

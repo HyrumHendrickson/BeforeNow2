@@ -35,7 +35,7 @@ An arrow means "is used by". Nothing points back.
 - **Art is code.** Pictures are painted once at start-up from ramps and noise. The same place always looks the same, because noise depends only on position.
 - **Terrain is painted in chunks** of 256 pixels. An edit repaints only the chunks it can affect; a test proves the result matches a full repaint.
 - **A `Journey` is everything the player carries** between rooms. It knows nothing of screens or keys, so tests can play the whole game.
-- **Passages live in one file,** `levels/world.links`, not in the levels. They go one way, from a well to a waterfall, so `loom rooms` checks that every room can be left again.
+- **Passages live in one file,** `levels/world.links`, not in the levels. They go one way, from a well to a waterfall or through a door (a door has one line for each way), so `loom rooms` checks that every room can be left again.
 - **One deed at a time.** Swinging, playing, sitting, stooping, taking a ghost in and travelling by water share one field and one clock in `Journey`. `art::hero` turns it into a pose.
 - **Hazards follow the hero's clock,** not the wall clock. Pausing stops them, and the same inputs always give the same run.
 - **Finds are unique in a journey.** `Journey::stands` says whether a thing on the map is still itself, has become a life because the hero has one already, or is gone. The scene and the rules both ask it, and nothing else needs to know.
@@ -54,7 +54,8 @@ An arrow means "is used by". Nothing points back.
 | A dark country | `dark` in its `Theme` |
 | Something the hero does | a `Deed` in `sim/journey/deeds.rs`; its pose in `art/hero/deeds.rs`, or `art/hero/arms.rs` if the legs stay free |
 | An item | `world/item.rs`; a sign in `art/gear.rs`; `use_item` in `sim/journey/deeds.rs`; its words in `game/app/camp.rs` |
-| A creature | `world/kinds.rs`; a `Breed` in `sim/foe.rs` and a file beside it for how it chooses its blows; a sheet in `art`, drawn by `art/scene/foes.rs`; `loom/window/palette.rs` |
+| A creature | `world/kinds.rs`; a `Breed` in `sim/foe/breed.rs` and a file beside it for how it chooses its blows; a sheet in `art`, drawn by `art/scene/foes.rs`; `loom/window/palette.rs` |
+| An incantation | `world/spell.rs`; a sign in `art/gear.rs`; what it takes and does in `sim/journey/spells.rs`; its words in `game/app/camp.rs`; whoever teaches it in `sim/foe/breed.rs` |
 | A ghost | `world/power.rs`; a robe and a form in `art/ghost.rs`; what it gives in `sim/hero/gifts.rs`; its words in `game/app/camp.rs` |
 | A tile | `world/kinds.rs`; `art/ground.rs`, `art/cave.rs` or `art/scene`; `sim/body.rs`; `loom/window/palette.rs` |
 | A biome | `world/kinds.rs`; `art/theme.rs`; a backdrop file and `art/scene/backdrop.rs` |

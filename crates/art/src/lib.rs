@@ -7,8 +7,10 @@
 
 mod cave;
 pub mod color;
+mod elder;
 mod fjord;
 mod fjord_sky;
+mod flare;
 mod foliage;
 mod gear;
 mod ghost;
@@ -17,6 +19,8 @@ mod ground;
 mod hero;
 mod hut;
 mod image;
+mod indoors;
+mod leviathan;
 mod logo;
 mod marsh;
 mod mire;
@@ -41,7 +45,7 @@ mod troll;
 mod waterfall;
 mod well;
 
-pub use gear::{HEART, ICON};
+pub use gear::{HEART, ICON, RIPENING, SPELLS, STAGES};
 pub use ghost::{GHOST_H, MIDDLE};
 pub use image::Image;
 pub use sheet::{Art, Id};

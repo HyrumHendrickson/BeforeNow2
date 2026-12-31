@@ -81,6 +81,15 @@ pub enum Kind {
     Troll,
     /// Straw on a pole. It moves when nobody is looking.
     Scarecrow,
+    /// A tree older than the valley's name, and not as deaf as it looks.
+    Elder,
+    /// What lies in the lake here, if anyone should call it. Its home is where
+    /// a hero would stand to face it, over the water.
+    Leviathan,
+    Table,
+    Shelf,
+    Bed,
+    Altar,
     /// A resting place. Lit, it is where items are changed and the fallen wake.
     Campfire,
     /// An old grave. Pipes played beside it wake whoever lies
@@ -94,10 +103,12 @@ pub enum Kind {
     /// Something to be found. Once it is, every other one like it gives
     /// way to a life.
     Item,
+    /// The way out of a building, seen from inside. The way in is the building.
+    Doorway,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 27] = [
+    pub const ALL: [Kind; 34] = [
         Kind::Spawn,
         Kind::Oak,
         Kind::Birch,
@@ -120,11 +131,18 @@ impl Kind {
         Kind::Cairn,
         Kind::Troll,
         Kind::Scarecrow,
+        Kind::Elder,
+        Kind::Leviathan,
+        Kind::Table,
+        Kind::Shelf,
+        Kind::Bed,
+        Kind::Altar,
         Kind::Campfire,
         Kind::Grave,
         Kind::Well,
         Kind::Waterfall,
         Kind::Item,
+        Kind::Doorway,
     ];
 
     pub fn name(self) -> &'static str {
@@ -151,11 +169,42 @@ impl Kind {
             Kind::Cairn => "cairn",
             Kind::Troll => "troll",
             Kind::Scarecrow => "scarecrow",
+            Kind::Elder => "elder",
+            Kind::Leviathan => "leviathan",
+            Kind::Table => "table",
+            Kind::Shelf => "shelf",
+            Kind::Bed => "bed",
+            Kind::Altar => "altar",
             Kind::Campfire => "campfire",
             Kind::Grave => "grave",
             Kind::Well => "well",
             Kind::Waterfall => "waterfall",
             Kind::Item => "item",
+            Kind::Doorway => "doorway",
+        }
+    }
+
+    /// Something people live, pray or keep their stores in. With a letter, it
+    /// can be entered.
+    pub fn building(self) -> bool {
+        matches!(self, Kind::Cottage | Kind::Hut | Kind::Stavkirke | Kind::Stabbur)
+    }
+
+    /// How many tiles above its foot its door is.
+    pub fn doorstep(self) -> i32 {
+        if self == Kind::Hut {
+            3
+        } else {
+            0
+        }
+    }
+
+    /// The kind that passages out of this one lead to, if any do.
+    pub fn leads_to(self, to: Kind) -> bool {
+        match self {
+            Kind::Well => to == Kind::Waterfall,
+            Kind::Doorway => to.building(),
+            _ => self.building() && to == Kind::Doorway,
         }
     }
 
@@ -176,16 +225,19 @@ pub enum Biome {
     Meadow,
     Swamp,
     Fjord,
+    /// Within four walls, wherever they stand.
+    Indoors,
 }
 
 impl Biome {
-    pub const ALL: [Biome; 3] = [Biome::Meadow, Biome::Swamp, Biome::Fjord];
+    pub const ALL: [Biome; 4] = [Biome::Meadow, Biome::Swamp, Biome::Fjord, Biome::Indoors];
 
     pub fn name(self) -> &'static str {
         match self {
             Biome::Meadow => "meadow",
             Biome::Swamp => "swamp",
             Biome::Fjord => "fjord",
+            Biome::Indoors => "indoors",
         }
     }
 

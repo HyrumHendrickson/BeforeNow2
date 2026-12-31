@@ -8,7 +8,7 @@ use crate::relics::{CAMP_FRAMES, CAMP_H, CAMP_W};
 use crate::well::{SHAFT_H, SHAFT_W};
 use crate::Id;
 use sim::{
-    tune::{DASH_TIME, DAZE, HIDDEN, KINDLE, POUR, WELL_RIM},
+    tune::{DASH_TIME, DAZE, HIDDEN, KINDLE, POUR, RIPE, WELL_RIM},
     Deed, Hero, Journey,
 };
 use std::f32::consts::PI;
@@ -81,6 +81,11 @@ impl Scene<'_> {
                     self.music(h, j.doing(Deed::Tune).unwrap_or(0.0));
                 }
                 (Item::Pipes, false) => hand(self, 1, 0, -30, left, alpha),
+                (Item::Key, false) => hand(self, 11, 5, -34, left, alpha),
+                (Item::Relic, false) => {
+                    hand(self, 12, 5, -35, left, alpha);
+                    self.halo(h, j);
+                }
                 (Item::Candle, false) => {
                     // Stooping, the wick is held right into the fire.
                     let t = j.doing(Deed::Kindle).or(j.doing(Deed::Catch)).unwrap_or(0.0) / KINDLE;
@@ -97,6 +102,24 @@ impl Scene<'_> {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// The relic shines steadily, and gathers light as the next heart nears.
+    fn halo(&mut self, h: &Hero, j: &Journey) {
+        let near = j.sap / RIPE;
+        let (x, y) = (h.x + h.facing * 9.0, h.y - 24.0);
+        self.shine(Id::Ghostlight, x as i32, y as i32, (120.0 + 90.0 * near) as u8, 84.0);
+        for i in 0..if j.hearts < j.life { 10 } else { 0 } {
+            let t = (self.view.time * 0.6 + rnd(i, 0, 56)).fract();
+            let (a, far) = (i as f32 * 0.63 + self.view.time, (1.0 - t) * (16.0 + 14.0 * near));
+            self.mote(
+                if i % 2 == 0 { 1 } else { 8 },
+                h.x + a.cos() * far,
+                h.y - 18.0 + a.sin() * far,
+                false,
+                220.0 * t,
+            );
         }
     }
 

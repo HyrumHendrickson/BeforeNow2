@@ -4,12 +4,12 @@
 //! no keys, so that a test can play the whole game.
 
 use crate::{
-    foe::{Foe, Shot},
+    foe::{Breed, Foe, Shot},
     tune::*,
-    Boomerang, Hero, Input, Wisp,
+    Boomerang, Fireball, Hero, Input, Wisp,
 };
 use std::collections::BTreeSet;
-use world::{Item, Items, Level, Power, TILE};
+use world::{Item, Items, Level, Power, Spell, Spells, TILE};
 
 /// Something the screens should answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,7 +28,16 @@ pub enum Event {
     /// In a creature's fist.
     Seized,
     /// Music has woken something great.
-    Roused,
+    Roused(Breed),
+    /// Held under water for too long.
+    Smothered,
+    /// Something great has been beaten, and this was learned from it.
+    Learned(Spell),
+    /// This cannot be said just now.
+    Unable(Spell),
+    Unlocked,
+    /// Through the door with this letter.
+    Door(char),
     /// The last heart is gone.
     Fall,
     CandleLit,
@@ -82,12 +91,21 @@ pub struct Journey {
     pub pack: Items,
     pub held: [Option<Item>; 2],
     pub boomerang: Option<Boomerang>,
+    /// What has been learned from the great, and what is kept ready. The second
+    /// slot is of no use without the power to `Chant`.
+    pub known: Spells,
+    pub chant: [Option<Spell>; 2],
+    pub fireballs: Vec<Fireball>,
     /// The last find, and seconds since.
     pub find: Option<(Find, f32)>,
     pub flame: bool,
     pub hearts: i32,
     /// How many hearts there are when all are whole.
     pub life: i32,
+    /// How far the next lost heart has ripened, out of `RIPE`, and seconds since
+    /// a cut last brought it on.
+    pub sap: f32,
+    pub greened: f32,
     /// Rooms whose fire burns.
     pub lit: BTreeSet<String>,
     /// Graves whose ghost was taken in there, which keep their stone.
@@ -97,6 +115,8 @@ pub struct Journey {
     /// Great creatures that have been woken, and those that were beaten too.
     pub roused: BTreeSet<Spot>,
     pub felled: BTreeSet<Spot>,
+    /// Buildings whose door has been unlocked.
+    pub opened: BTreeSet<Spot>,
     /// The room of the fire last sat by, which is where the fallen wake.
     pub rest: String,
     /// Seconds played.
@@ -109,6 +129,7 @@ pub struct Journey {
     /// Wells work again once the hero has stood on the ground outside.
     clear: bool,
     act: [bool; 2],
+    cast: [bool; 2],
     talk: bool,
 }
 
@@ -134,15 +155,21 @@ impl Journey {
             pack: Items::default(),
             held: [None; 2],
             boomerang: None,
+            known: Spells::default(),
+            chant: [None; 2],
+            fireballs: vec![],
             find: None,
             flame: false,
             hearts: HEARTS,
             life: HEARTS,
+            sap: 0.0,
+            greened: 9.0,
             lit: BTreeSet::from([room.to_string()]),
             empty: BTreeSet::new(),
             bare: BTreeSet::new(),
             roused: BTreeSet::new(),
             felled: BTreeSet::new(),
+            opened: BTreeSet::new(),
             rest: room.into(),
             time: 0.0,
             ghost: None,
@@ -150,6 +177,7 @@ impl Journey {
             deed: None,
             clear: false,
             act: [true; 2],
+            cast: [true; 2],
             talk: true,
         }
     }
@@ -162,7 +190,7 @@ impl Journey {
         let mut out = vec![];
         self.time += f64::from(DT);
         let (falls, from) = (self.hero.falls, self.hero.y);
-        let below = self.in_water(lv, &mut out) || self.gripped(inp, &mut out);
+        let below = self.in_water(lv, &mut out) || self.gripped(lv, inp, &mut out);
         if !below {
             let legs = self.carry_on(lv, inp, &mut out);
             self.hero.step(lv, legs);
@@ -176,11 +204,12 @@ impl Journey {
         self.ghost = self.ghost.map(|g| Risen { time: g.time + DT, ..g });
         self.welcome(&mut out);
         self.fly(lv);
+        self.mend();
         self.pick_up(lv, &mut out);
         if inp.talk && !self.talk && !below && self.doing(Deed::Sit).is_none() {
             self.reach_out(lv, &mut out);
         }
-        (self.act, self.talk) = ([inp.act, inp.act2], inp.talk);
+        (self.act, self.cast, self.talk) = ([inp.act, inp.act2], [inp.cast, inp.cast2], inp.talk);
         if !below {
             self.wells(lv, from);
         }
@@ -194,25 +223,28 @@ impl Journey {
         out.push(if self.hearts > 0 { how } else { Event::Fall });
     }
 
-    /// Sitting by a lit fire mends every heart.
-    fn rest(&mut self) {
-        self.hearts = self.life;
+    /// Sitting by a lit fire mends every heart, and every creature with it.
+    fn rest(&mut self, lv: &Level) {
+        self.muster(lv);
+        (self.hearts, self.sap) = (self.life, 0.0);
         self.rest = self.room.clone();
     }
 
     /// After a menu, waits for every key to be pressed afresh.
     pub fn settle(&mut self) {
-        (self.act, self.talk) = ([true; 2], true);
+        (self.act, self.cast, self.talk) = ([true; 2], [true; 2], true);
         self.hero.settle();
     }
 }
 
 mod deeds;
+mod doors;
 mod fight;
 mod graves;
 mod near;
 mod pack;
 mod places;
+mod spells;
 
 pub use deeds::Deed;
 pub use near::Near;

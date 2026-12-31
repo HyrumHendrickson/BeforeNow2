@@ -1,9 +1,9 @@
 use crate::color::hex;
-use crate::palette::{COLD, FLAME, MURK, WISP};
+use crate::palette::{BARK, COLD, FLAME, MURK, WISP};
 use crate::theme::theme;
 use crate::{
-    fjord, fjord_sky, gear, ghost, grave, hero, hut, logo, marsh, mire, mire_sky, nature, norse, props, relics, rubble,
-    scarecrow, sky, stavkirke, troll, waterfall, well, Image,
+    elder, fjord, fjord_sky, flare, gear, ghost, grave, hero, hut, indoors, leviathan, logo, marsh, mire, mire_sky,
+    nature, norse, props, relics, rubble, scarecrow, sky, stavkirke, troll, waterfall, well, Image,
 };
 use world::{Biome, Kind};
 
@@ -82,10 +82,29 @@ pub enum Id {
     TrollAwake,
     Boulder,
     Ripple,
+    Leviathan,
+    Segments,
+    Grasps,
+    Fireball,
+    Blast,
+    Puff,
+    Timbers,
+    Doorway,
+    Table,
+    Shelf,
+    Bed,
+    Altar,
+    Elder,
+    ElderTrunk,
+    ElderCrown,
+    Boughs,
+    Twigs,
+    Roots,
+    Acorn,
 }
 
 impl Id {
-    pub const ALL: [Id; 72] = [
+    pub const ALL: [Id; 91] = [
         Id::Sky,
         Id::Clouds,
         Id::Peaks,
@@ -158,6 +177,25 @@ impl Id {
         Id::TrollAwake,
         Id::Boulder,
         Id::Ripple,
+        Id::Leviathan,
+        Id::Segments,
+        Id::Grasps,
+        Id::Fireball,
+        Id::Blast,
+        Id::Puff,
+        Id::Timbers,
+        Id::Doorway,
+        Id::Table,
+        Id::Shelf,
+        Id::Bed,
+        Id::Altar,
+        Id::Elder,
+        Id::ElderTrunk,
+        Id::ElderCrown,
+        Id::Boughs,
+        Id::Twigs,
+        Id::Roots,
+        Id::Acorn,
     ];
 
     /// The picture for something placed in a level. The spawn has none.
@@ -185,6 +223,13 @@ impl Id {
             Kind::Cairn => Id::Cairn,
             Kind::Troll => Id::Troll,
             Kind::Scarecrow => Id::Scarecrow,
+            Kind::Leviathan => Id::Leviathan,
+            Kind::Elder => Id::Elder,
+            Kind::Doorway => Id::Doorway,
+            Kind::Table => Id::Table,
+            Kind::Shelf => Id::Shelf,
+            Kind::Bed => Id::Bed,
+            Kind::Altar => Id::Altar,
             Kind::Campfire => Id::Campfire,
             Kind::Grave => Id::Grave,
             Kind::Well => Id::Well,
@@ -208,6 +253,9 @@ impl Id {
             Id::Waterfall => (waterfall::ROCKS_W, waterfall::ROCKS_H),
             Id::Well => (well::WELL_W, well::WELL_H),
             Id::Scarecrow => (scarecrow::W, scarecrow::H),
+            Id::Elder => (elder::W, elder::H),
+            Id::Shelf => (indoors::SHELF_W, indoors::SHELF_H),
+            Id::Leviathan => (leviathan::HEAD_W, leviathan::HEAD_H),
             _ => return None,
         })
     }
@@ -286,6 +334,25 @@ impl Id {
             Id::TrollAwake => troll::sheet(),
             Id::Boulder => rubble::boulders(),
             Id::Ripple => rubble::ripples(),
+            Id::Leviathan => leviathan::heads(),
+            Id::Segments => leviathan::segments(),
+            Id::Grasps => leviathan::grasps(),
+            Id::Fireball => flare::balls(),
+            Id::Blast => flare::blasts(),
+            Id::Puff => flare::puffs(),
+            Id::Timbers => indoors::wall(),
+            Id::Doorway => indoors::doorway(),
+            Id::Table => indoors::table(),
+            Id::Shelf => indoors::shelves(),
+            Id::Bed => indoors::bed(),
+            Id::Altar => indoors::altar(),
+            Id::Elder => elder::standing(),
+            Id::ElderTrunk => elder::trunks(),
+            Id::ElderCrown => elder::crowns(),
+            Id::Boughs => leviathan::beads(&BARK, 1850),
+            Id::Twigs => elder::twigs(),
+            Id::Roots => elder::roots(),
+            Id::Acorn => elder::acorn(),
         }
     }
 }

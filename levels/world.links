@@ -1,4 +1,13 @@
-# Which well comes out of which waterfall: ROOM WELL > ROOM WATERFALL
+# Which way leads to which: ROOM WAY > ROOM WAY. Wells lead one way, to
+# waterfalls. Buildings and the doorways inside them lead to each other.
 meadow b > fen a
 fen b > fjord a
 fjord b > meadow a
+meadow c > cottage a
+cottage a > meadow c
+fen c > hut a
+hut a > fen c
+fjord c > church a
+church a > fjord c
+fjord d > storehouse a
+storehouse a > fjord d

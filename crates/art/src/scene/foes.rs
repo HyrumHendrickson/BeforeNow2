@@ -1,10 +1,12 @@
 //! Creatures, what they throw, and what flies off them.
 
 use super::{Scene, Tex};
+use crate::flare::{BALLS, BALL_H, BALL_W, BLAST, BLASTS, PUFF};
 use crate::noise::rnd;
 use crate::rubble::{CHIPS, HEAVES, RIPPLE_H, RIPPLE_W, ROCK, TURNS};
 use crate::{scarecrow, troll, Id};
 use sim::foe::{Act, Blow, Breed, Foe, Shot, Sort, SHARDS};
+use sim::tune::FIREBALL_BURST;
 
 /// The share of his waking that the troll spends still sitting, and of his
 /// fall after which he is stone again.
@@ -18,7 +20,16 @@ impl Scene<'_> {
             match f.breed {
                 Breed::Scarecrow => self.scarecrow(f),
                 Breed::Troll if f.act != Act::Still => self.troll(f),
-                Breed::Troll => {}
+                Breed::Elder if f.act != Act::Still => self.elder(f),
+                Breed::Bough => self.bough(f),
+                Breed::Troll | Breed::Elder => {}
+                Breed::Leviathan | Breed::Tentacle if f.act == Act::Still => {}
+                Breed::Leviathan | Breed::Tentacle => {
+                    // Below the bridge they have been drawn already.
+                    self.clip = Some(f.y as i32);
+                    self.strung(f);
+                    self.clip = None;
+                }
             }
         }
         j.shots.iter().for_each(|s| self.shot(s));
@@ -39,14 +50,14 @@ impl Scene<'_> {
     }
 
     /// Bits thrown out from a point, falling as they go.
-    fn chaff(&mut self, x: f32, y: f32, t: f32, n: i32, long: f32) {
+    pub(super) fn chaff(&mut self, x: f32, y: f32, t: f32, n: i32, long: f32) {
         for i in 0..n {
             let (side, lift) = ((rnd(i, 0, 51) - 0.5) * 150.0, 40.0 + 90.0 * rnd(i, 1, 51));
             self.mote(1, x + side * t, y - lift * t + 260.0 * t * t, false, 255.0 * (1.0 - t / long));
         }
     }
 
-    fn dust(&mut self, x: f32, y: f32, t: f32, wide: f32, n: i32) {
+    pub(super) fn dust(&mut self, x: f32, y: f32, t: f32, wide: f32, n: i32) {
         for i in 0..n {
             let way = rnd(i, 0, 52) * 2.0 - 1.0;
             let (dx, dy) = (way * wide * (0.3 + t), -26.0 * rnd(i, 1, 52) * t - 2.0);
@@ -107,7 +118,41 @@ impl Scene<'_> {
         self.put(Tex::Art(Id::Boulder), src, (x - half) as i32, (y - half) as i32, false, alpha as u8);
     }
 
+    fn puff(&mut self, x: f32, y: f32, cell: i32) {
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        self.put(Tex::Art(Id::Puff), [cell * PUFF, 0, PUFF, PUFF], x - PUFF / 2, y - PUFF / 2, false, 255);
+        self.light(x as f32, y as f32, 52.0, 0.5);
+    }
+
+    /// What the hero throws at them, and how it ends.
+    pub(super) fn fireballs(&mut self) {
+        let Some(j) = self.cast.journey else { return };
+        for b in &j.fireballs {
+            let (x, y) = (b.x.round() as i32, b.y.round() as i32);
+            if let Some(t) = b.burst {
+                let k = t / FIREBALL_BURST;
+                let cell = ((k * BLASTS as f32) as i32).min(BLASTS - 1);
+                self.shine(Id::Firelight, x, y, (255.0 * (1.0 - k)).max(0.0) as u8, 260.0);
+                let at = (x - BLAST / 2, y - BLAST / 2);
+                self.put(Tex::Art(Id::Blast), [cell * BLAST, 0, BLAST, BLAST], at.0, at.1, false, 255);
+                self.chaff(b.x, b.y, t, 18, FIREBALL_BURST);
+                continue;
+            }
+            self.shine(Id::Firelight, x, y, 235, 200.0);
+            let (cell, left) = (self.beat(16.0) % BALLS, b.leftward());
+            let nose = if left { 18 } else { BALL_W - 18 };
+            self.put(Tex::Art(Id::Fireball), [cell * BALL_W, 0, BALL_W, BALL_H], x - nose, y - BALL_H / 2, left, 255);
+        }
+    }
+
     fn shot(&mut self, s: &Shot) {
+        if let (Some(t), Sort::Flame) = (s.broken, s.sort) {
+            // It lies where it landed, and goes out.
+            return self.puff(s.x, s.y - 3.0, 2 + ((t / SHARDS * 5.0) as i32).min(3));
+        }
+        if let (Some(t), Sort::Acorn | Sort::Root) = (s.broken, s.sort) {
+            return self.chaff(s.x, s.y, t, 9, SHARDS);
+        }
         if let Some(t) = s.broken {
             let fade = 255.0 * (1.0 - t / SHARDS);
             for i in 0..if s.sort == Sort::Boulder { 9 } else { 3 } {
@@ -118,6 +163,9 @@ impl Scene<'_> {
             return self.dust(s.x, s.y + 6.0, t / SHARDS, 30.0, 8);
         }
         match s.sort {
+            Sort::Root => self.root(s),
+            Sort::Acorn => self.acorn(s),
+            Sort::Flame => self.puff(s.x, s.y, ((s.time * 9.0) as i32).min(3)),
             Sort::Boulder => self.boulder(s.x, s.y, (s.time * 14.0) as i32 % TURNS, 255.0),
             Sort::Ripple => {
                 let src = [(s.time * 16.0) as i32 % HEAVES * RIPPLE_W, 0, RIPPLE_W, RIPPLE_H];

@@ -10,10 +10,15 @@ pub enum Item {
     Shield,
     /// Thrown, it comes back, with whatever it met on the way.
     Boomerang,
+    /// Opens the doors of buildings, each for good.
+    Key,
+    /// Held, it mends one heart after another.
+    Relic,
 }
 
 impl Item {
-    pub const ALL: [Item; 5] = [Item::Pipes, Item::Candle, Item::Sword, Item::Shield, Item::Boomerang];
+    pub const ALL: [Item; 7] =
+        [Item::Pipes, Item::Candle, Item::Sword, Item::Shield, Item::Boomerang, Item::Key, Item::Relic];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -22,6 +27,8 @@ impl Item {
             Item::Sword => "sword",
             Item::Shield => "shield",
             Item::Boomerang => "boomerang",
+            Item::Key => "key",
+            Item::Relic => "relic",
         }
     }
 
@@ -32,7 +39,7 @@ impl Item {
 
 /// A set of items.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub struct Items([bool; 5]);
+pub struct Items([bool; Item::ALL.len()]);
 
 impl Items {
     pub fn has(self, i: Item) -> bool {

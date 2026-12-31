@@ -71,6 +71,7 @@ pub fn small(lv: &Level) -> Image {
         Biome::Meadow => pal::SKY[5],
         Biome::Swamp => pal::GLOOM[7],
         Biome::Fjord => pal::NIGHT[4],
+        Biome::Indoors => pal::EARTH[2],
     };
     let mut img = Image::from_fn(lv.w, lv.h, |x, y| match lv.get(x, y) {
         Tile::Air => sky,
@@ -87,6 +88,7 @@ pub fn small(lv: &Level) -> Image {
             Kind::Campfire | Kind::Item => pal::GOLD[2],
             Kind::Grave => pal::WISP[2],
             Kind::Well | Kind::Waterfall => pal::FALLS[5],
+            _ if e.letter().is_some() => pal::GOLD[1],
             _ => continue,
         };
         img.put(e.x, e.y, c);

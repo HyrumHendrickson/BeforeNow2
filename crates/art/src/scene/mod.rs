@@ -2,8 +2,10 @@
 
 mod aurora;
 mod backdrop;
+mod elder;
 mod foes;
 mod ghost;
+mod leviathan;
 mod light;
 mod marsh;
 mod plants;
@@ -90,6 +92,7 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
     s.caves(terrain);
     s.things();
     s.tufts(false);
+    s.deep_ones();
     // A wading hero is behind the murk and the banks, but never lost in them.
     let wading = s.hero.is_some_and(|h| h.wet);
     if wading {
@@ -108,6 +111,7 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
         s.wanderer(255);
     }
     s.boomerang();
+    s.fireballs();
     s.tufts(true);
     s.gas_fires();
     s.ghost_lights();

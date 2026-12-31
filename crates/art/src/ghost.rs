@@ -1,7 +1,8 @@
 //! The ghosts: empty robes cut from the same cloth as the wanderer's, with a
 //! round hood, a ragged cape, and torn tails that drift. One streams on the
 //! wind, one hangs with its sleeves raised, one leans into the weather, one
-//! lies out flat as on water, and a broad one holds its sleeves full.
+//! lies out flat as on water, a broad one holds its sleeves full, and one
+//! hangs straight, hands raised, as if about to sing.
 
 use crate::color::{bayer, fade, hex, step};
 use crate::image::{Image, Rgba};
@@ -13,19 +14,20 @@ pub const GHOST_W: i32 = 120;
 pub const GHOST_H: i32 = 112;
 pub const GHOST_FRAMES: i32 = 16;
 /// Where each one's middle is, so that it can turn about without a jump.
-pub const MIDDLE: [i32; 5] = [66, 60, 62, 64, 60];
+pub const MIDDLE: [i32; 6] = [66, 60, 62, 64, 60, 60];
 
 mod robe;
 
 use robe::{capelet, hood, lantern_eyes, sleeves};
 
 const LINE: Rgba = hex(0x222a52);
-const ROBES: [[Rgba; 6]; 5] = [
+const ROBES: [[Rgba; 6]; 6] = [
     [hex(0x3a4a82), hex(0x5670a6), hex(0x7f9cc6), hex(0xacc4dc), hex(0xd6e4e6), hex(0xfdf8e6)],
     [hex(0x2a5468), hex(0x41807f), hex(0x6aa893), hex(0x9accab), hex(0xcbe8c6), hex(0xf8fbdf)],
     [hex(0x4a4486), hex(0x6c66ac), hex(0x968fcb), hex(0xbdb8e0), hex(0xdedcf0), hex(0xfffaf2)],
     [hex(0x1d4468), hex(0x2a6c92), hex(0x4499b8), hex(0x7cc6d6), hex(0xbce9ea), hex(0xf4fffa)],
     [hex(0x5a4262), hex(0x866068), hex(0xb58a70), hex(0xd8b68c), hex(0xf0dcb6), hex(0xfffaea)],
+    [hex(0x5c2c4a), hex(0x8c4260), hex(0xb9657a), hex(0xdb95a0), hex(0xf2c8c8), hex(0xfff4ee)],
 ];
 
 /// One row for each power, one column for each moment of a loop.
@@ -175,6 +177,18 @@ fn ghost(who: i32, t: f32) -> Image {
             sway: 0.38,
             size: 0.92,
             tilt: 0.0,
+        },
+        Form {
+            head: (60.0, 26.0),
+            from: PI * 0.50,
+            to: PI * 0.50,
+            long: 74.0,
+            spread: 6.2,
+            wide: 4.4,
+            n: 6,
+            sway: 0.28,
+            size: 0.80,
+            tilt: -0.06,
         },
     ];
     let f = &f[who as usize];

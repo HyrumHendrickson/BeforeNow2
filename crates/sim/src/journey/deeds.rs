@@ -5,7 +5,7 @@
 
 use super::{foot, Event, Journey};
 use crate::{tune::*, Input};
-use world::{Item, Kind, Level, TILE};
+use world::{Item, Kind, Level, Spell, TILE};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Deed {
@@ -21,6 +21,10 @@ pub enum Deed {
     Sit,
     /// Arms wide, while a ghost comes in.
     Take,
+    /// Saying an incantation.
+    Cast(Spell),
+    /// Going through the door with this letter.
+    Enter(char),
     /// Held in a creature's fist.
     Gripped,
     /// Going down the well with this letter, and coming back up if the way is
@@ -40,7 +44,9 @@ impl Journey {
     /// for the hero's legs.
     pub(super) fn carry_on(&mut self, lv: &Level, inp: Input, out: &mut Vec<Event>) -> Input {
         let stirred = inp.axis != 0.0 || self.hero.pressed(inp) || !self.hero.grounded;
-        if stirred && self.deed.is_some_and(|d| !matches!(d.0, Deed::Swing | Deed::Throw)) {
+        if stirred
+            && self.deed.is_some_and(|d| !matches!(d.0, Deed::Swing | Deed::Throw | Deed::Cast(_) | Deed::Enter(_)))
+        {
             self.deed = None;
         }
         let (acts, talk) = ([inp.act && !self.act[0], inp.act2 && !self.act[1]], inp.talk && !self.talk);
@@ -56,6 +62,11 @@ impl Journey {
                 self.deed = None;
                 self.heard(lv, out);
             }
+            Some((Deed::Cast(_), t)) if t >= CAST => self.deed = None,
+            Some((Deed::Enter(way), t)) => {
+                self.cross(way, t, out);
+                return Input::default();
+            }
             Some((Deed::Swing, t)) if t >= SWING => self.deed = None,
             Some((Deed::Throw, t)) if t >= THROW => self.deed = None,
             Some((Deed::Show, _)) if self.find.is_none() || acts != [false; 2] => self.deed = None,
@@ -65,7 +76,13 @@ impl Journey {
         }
         for (item, pressed) in self.held.into_iter().zip(acts) {
             if let Some(item) = item.filter(|_| pressed) {
-                self.use_item(item);
+                self.use_item(item, lv, out);
+            }
+        }
+        let said = [inp.cast && !self.cast[0], inp.cast2 && !self.cast[1]];
+        for (spell, _) in self.chant.into_iter().zip(said).filter(|s| s.1) {
+            if let Some(spell) = spell {
+                self.cast(spell, out);
             }
         }
         let up = |hand: usize, down: bool| down && self.held[hand] == Some(Item::Shield);
@@ -74,7 +91,7 @@ impl Journey {
     }
 
     /// The shield is not here: it works for as long as its key is down.
-    fn use_item(&mut self, item: Item) {
+    fn use_item(&mut self, item: Item, lv: &Level, out: &mut Vec<Event>) {
         if self.deed.is_some() || self.hero.drowning > 0.0 {
             return;
         }
@@ -84,6 +101,7 @@ impl Journey {
                 self.deed = Some((Deed::Throw, 0.0));
                 self.throw();
             }
+            Item::Key => self.go_in(lv, out),
             Item::Pipes if self.hero.grounded => self.deed = Some((Deed::Tune, 0.0)),
             _ => {}
         }
@@ -102,7 +120,7 @@ impl Journey {
         }
         if self.hero.vx == 0.0 {
             if t == 0.0 {
-                self.rest();
+                self.rest(lv);
                 out.push(Event::Rest);
             }
             self.hero.facing = if self.hero.x < fx { 1.0 } else { -1.0 };

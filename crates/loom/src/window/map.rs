@@ -5,7 +5,7 @@ use crate::{passages, picture};
 use art::{palette as pal, Art};
 use macroquad::prelude::*;
 use stage::{color, load_links, shelf, Book, Ui};
-use world::{End, Level, Links};
+use world::{Biome, End, Level, Links};
 
 struct Sheet {
     room: String,
@@ -13,6 +13,8 @@ struct Sheet {
     view: Texture2D,
     /// Letter, and where in the picture, 0 to 1.
     ways: Vec<(char, Vec2)>,
+    /// The inside of a building, which is shown small, after the countries.
+    house: bool,
 }
 
 pub struct RoomMap {
@@ -45,16 +47,20 @@ impl RoomMap {
                 let img = picture::overview(art, lv, 640);
                 Texture2D::from_rgba8(img.w as u16, img.h as u16, &img.bytes())
             },
+            house: lv.biome == Biome::Indoors,
             ways: lv
                 .ways()
                 .map(|(c, e)| (c, vec2((e.x as f32 + 0.5) / lv.w as f32, (e.y as f32 - 1.0) / lv.h as f32)))
                 .collect(),
         });
-        let sheets = sheets.collect();
+        let mut sheets: Vec<Sheet> = sheets.collect();
+        sheets.sort_by_key(|s| s.house);
         let (links, message) = match load_links() {
-            Ok(l) => {
-                (l, "click a well, then the waterfall it should come out of. right click either to close it".into())
-            }
+            Ok(l) => (
+                l,
+                "click a well or a building, then the waterfall or doorway it leads to. right click either to close it"
+                    .into(),
+            ),
             Err(e) => (Links::default(), e),
         };
         RoomMap { ui: Ui::new(), books, sheets, links, picked: None, message, scroll: 0.0 }
@@ -63,17 +69,16 @@ impl RoomMap {
     /// Where each picture goes: as many abreast as stay readable.
     fn places(&self) -> Vec<Rect> {
         let (sw, gap) = (screen_width(), 44.0);
-        let across = ((sw / 560.0) as usize).clamp(1, 3).min(self.sheets.len().max(1));
-        let w = (sw - gap * (across + 1) as f32) / across as f32;
-        let (mut out, mut y, mut tall) = (vec![], 92.0 - self.scroll, 0.0f32);
-        for (i, s) in self.sheets.iter().enumerate() {
-            if i > 0 && i % across == 0 {
-                y += tall + 72.0;
-                tall = 0.0;
+        let lands = self.sheets.iter().filter(|s| !s.house).count();
+        let (mut out, mut y) = (vec![], 92.0 - self.scroll);
+        for (row, most) in [(&self.sheets[..lands], 3), (&self.sheets[lands..], 6)] {
+            let across = ((sw / 1680.0 * most as f32) as usize).clamp(1, most).min(row.len().max(1));
+            let w = (sw - gap * (across + 1) as f32) / across as f32;
+            for line in row.chunks(across) {
+                let high = |s: &Sheet| w * s.view.height() / s.view.width();
+                out.extend(line.iter().enumerate().map(|(i, s)| Rect::new(gap + i as f32 * (w + gap), y, w, high(s))));
+                y += line.iter().map(high).fold(0.0, f32::max) + 72.0;
             }
-            let h = w * s.view.height() / s.view.width();
-            out.push(Rect::new(gap + (i % across) as f32 * (w + gap), y, w, h));
-            tall = tall.max(h);
         }
         out
     }

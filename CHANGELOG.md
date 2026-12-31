@@ -27,12 +27,19 @@ What changed for players and level makers. The format follows [Keep a Changelog]
 - Lives. Each one is another heart, for good.
 - Scarecrows in the meadow. They stand still for as long as you look at them.
 - The troll in Trollvik wakes if you play the pipes to him, and he is not pleased. He throws boulders, strikes the ground so that it ripples, and throws whoever he can catch. Beaten, he leaves a life.
+- The elder tree, in a clearing left of where every journey begins. Play the pipes to it. Its roots come up under you, its acorns come down on you, and its boughs rake the ground; its leaves turn and fall as it weakens.
+- Ripening, the incantation it teaches. While it is ready, each cut of your sword on a creature ripens a lost heart by half a berry, first green, then red. Harm does not undo it.
+- The leviathan, in a great lake in the fen. Play the pipes on the bridge and it rises. It has four arms, which strike, drag you under, or throw you; only when all four are gone can the head be hurt, and then it breathes fire. Once it is dead the fires in the fen go out.
+- Incantations. The troll's makes a fireball of a lit candle's flame. The leviathan's lights a candle for one heart. Q says the one you keep ready, and a new ghost, the Cantor, makes room for a second on R.
+- A key, and four buildings to open with it: the cottage, the witch's hut, the stave church and the storehouse.
+- A holy relic, which mends one heart every five seconds while you hold it. You can watch the berries of the next heart bud, swell green and turn red.
 - The sword and the boomerang hurt creatures, and the sword breaks boulders in the air.
 - Journeys can be deleted, with a button or the Delete key, after being asked once.
 - A `hollow` tile for the inside of caves, with earth behind it.
 - `loom check` finds places that a hero can get into but not out of, and `loom render` can show dark rooms `bright`.
 
 ### Changed
+- Sitting by a fire brings back every creature in the room, and puts any great one you have not beaten back in its place, whole.
 - You start with three hearts instead of five. Journeys already begun keep their five.
 - When you fall, you wake seated at the last fire you sat by. Lighting a fire no longer heals you or changes where you wake.
 - You set out with nothing. Items are found, and wait in your pack until you sit by a fire. Journeys already begun keep the first three.

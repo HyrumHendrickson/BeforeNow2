@@ -9,7 +9,7 @@ pub struct Entity {
 }
 
 impl Entity {
-    /// The letter on a well or a waterfall.
+    /// The letter on a well, a waterfall or a door.
     pub fn letter(&self) -> Option<char> {
         if let Tag::Letter(c) = self.tag {
             Some(c)
@@ -25,6 +25,11 @@ impl Entity {
         } else {
             None
         }
+    }
+
+    /// The cell where someone at its door stands.
+    pub fn door(&self) -> (i32, i32) {
+        (self.x, self.y - self.kind.doorstep())
     }
 
     pub fn item(&self) -> Option<Item> {
@@ -125,7 +130,7 @@ impl Level {
         self.entities.iter().find(|e| e.kind == kind).map(|e| (e.x, e.y))
     }
 
-    /// The wells and waterfalls, with their letters.
+    /// The wells, waterfalls and doors, with their letters.
     pub fn ways(&self) -> impl Iterator<Item = (char, &Entity)> {
         self.entities.iter().filter_map(|e| Some((e.letter()?, e)))
     }

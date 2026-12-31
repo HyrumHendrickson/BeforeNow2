@@ -153,3 +153,31 @@ pub const RIPPLE_LIFE: f32 = 1.3;
 /// Being thrown by one who has you in his hand.
 pub const HURLED_X: f32 = 400.0;
 pub const HURLED_Y: f32 = -210.0;
+
+/// The leviathan: cuts that each arm and the head can take, and how fast its
+/// breath flies.
+pub const ARM_HEALTH: i32 = 6;
+pub const HEAD_HEALTH: i32 = 14;
+pub const FLAME_SPEED: f32 = 330.0;
+/// How far into being pulled under the water does its harm, and how hard they
+/// are let go.
+pub const SMOTHERED: f32 = 1.35;
+pub const SPAT_Y: f32 = -330.0;
+
+/// A fireball: how fast it goes, for how long, how far its burst reaches, for
+/// how long it shows, and what it is worth in cuts of a sword.
+pub const FIREBALL_SPEED: f32 = 250.0;
+pub const FIREBALL_LIFE: f32 = 1.5;
+pub const FIREBALL_REACH: f32 = 62.0;
+pub const FIREBALL_BURST: f32 = 0.5;
+pub const FIREBALL_CUTS: i32 = 4;
+/// Seconds to say an incantation, to go through a door, and between one heart
+/// and the next while the relic is held.
+pub const CAST: f32 = 0.42;
+pub const ENTER: f32 = 0.45;
+pub const GRACE: f32 = 5.0;
+
+/// The elder tree: cuts it can take. And how many cuts of the hero's own ripen
+/// one lost heart: each of its three berries first comes out green, then red.
+pub const ELDER_HEALTH: i32 = 22;
+pub const RIPE: f32 = 6.0;

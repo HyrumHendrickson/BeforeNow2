@@ -2,7 +2,7 @@
 
 use super::{deeds::beside, foot, Deed, Event, Journey};
 use crate::{tune::*, Wisp};
-use world::{Kind, Level};
+use world::{Entity, Kind, Level};
 
 impl Journey {
     /// A well takes whoever drops in over its rim. Walking past is safe.
@@ -68,14 +68,18 @@ impl Journey {
         true
     }
 
-    /// Is poured out into a room by one of its waterfalls.
+    /// Comes into a room by one of its ways: poured out of a waterfall, or
+    /// through a door.
     pub fn enter(&mut self, lv: &Level, room: &str, way: char) {
         let to = lv.way(way);
-        let cell = to.map(|e| (e.x, e.y)).or(lv.spawn()).unwrap_or((1, 1));
+        let cell = to.map(Entity::door).or(lv.spawn()).unwrap_or((1, 1));
         self.arrive(lv, room, cell);
         // Face into the room.
         self.hero.facing = if cell.0 * 2 < lv.w { 1.0 } else { -1.0 };
         let Some(to) = to else { return };
+        if to.kind != Kind::Waterfall && to.kind != Kind::Well {
+            return;
+        }
         self.hero.grounded = false;
         if to.kind == Kind::Waterfall {
             self.hero.y -= POUR_FROM;
@@ -93,7 +97,7 @@ impl Journey {
         let cell = (x + beside(lv, (x, y), -1).unwrap_or(0) * 2, y);
         self.arrive(lv, &self.rest.clone(), cell);
         self.hero.facing = if self.hero.x < (x * world::TILE) as f32 { 1.0 } else { -1.0 };
-        self.hearts = self.life;
+        (self.hearts, self.sap) = (self.life, 0.0);
         if lv.find(Kind::Campfire).is_some() {
             self.deed = Some((Deed::Sit, SIT_DOWN + DT));
         }
@@ -106,6 +110,7 @@ impl Journey {
         self.wisps = Wisp::all(lv);
         self.muster(lv);
         (self.ghost, self.deed, self.boomerang) = (None, None, None);
+        self.fireballs.clear();
         let (x, y) = foot(cell);
         self.hero.wake_at(x, y);
         self.clear = false;

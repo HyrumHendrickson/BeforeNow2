@@ -7,18 +7,23 @@ use world::{End, Kind, Level, Links, Tag};
 fn find(books: &[Book], end: &End) -> Result<Kind, String> {
     let book = books.iter().find(|b| b.room() == end.room).ok_or(format!("there is no room `{}`", end.room))?;
     let lv = book.level.as_ref().map_err(|e| format!("{}: {e}", book.file))?;
-    lv.way(end.way).map(|e| e.kind).ok_or(format!("{} has no well or waterfall `{}`", end.room, end.way))
+    lv.way(end.way).map(|e| e.kind).ok_or(format!("{} has no well, waterfall or door `{}`", end.room, end.way))
 }
 
-/// Leads a well to a waterfall, whichever is named first, and saves.
+/// Leads a well to a waterfall, whichever is named first, or joins a building
+/// and the doorway inside it both ways, and saves.
 pub fn join(books: &[Book], a: End, b: End) -> Result<Links, String> {
-    let (a, b) = match (find(books, &a)?, find(books, &b)?) {
-        (Kind::Well, Kind::Waterfall) => (a, b),
-        (Kind::Waterfall, Kind::Well) => (b, a),
-        _ => return Err(format!("{a} and {b}: a passage goes from a well to a waterfall")),
-    };
+    let (from, to) = (find(books, &a)?, find(books, &b)?);
     let mut links = load_links()?;
-    links.join(a, b)?;
+    if !from.leads_to(to) && !to.leads_to(from) {
+        return Err(format!("{a} and {b}: a passage goes from a well to a waterfall, or from a building to a doorway"));
+    }
+    if from.leads_to(to) {
+        links.join(a.clone(), b.clone())?;
+    }
+    if to.leads_to(from) {
+        links.join(b, a)?;
+    }
     save_links(&links)?;
     Ok(links)
 }
@@ -39,7 +44,7 @@ pub fn describe(books: &[Book], links: &Links) -> Vec<String> {
         out.push(format!("{} ({})", b.room(), lv.name));
         for (c, e) in lv.ways() {
             let (end, at) = (End::new(b.room(), c), format!("  {} {c} at {} {}", e.kind.name(), e.x, e.y));
-            if e.kind == Kind::Well {
+            if e.kind != Kind::Waterfall {
                 let to = links.beyond(&end).map_or("nowhere yet".into(), End::to_string);
                 out.push(format!("{at} leads to {to}"));
             } else {
@@ -73,11 +78,13 @@ pub fn finds(books: &[Book]) -> Vec<String> {
 pub fn faults(books: &[Book], links: &Links) -> Vec<String> {
     let mut out = vec![];
     for [a, b] in links.pairs() {
-        for (end, want) in [(a, Kind::Well), (b, Kind::Waterfall)] {
-            match find(books, end) {
-                Err(why) => out.push(format!("{end}: {why}")),
-                Ok(kind) if kind != want => out.push(format!("{end} is a {}, not a {}", kind.name(), want.name())),
-                Ok(_) => {}
+        match (find(books, a), find(books, b)) {
+            (Ok(from), Ok(to)) if !from.leads_to(to) => {
+                out.push(format!("{a} is a {}, which cannot lead to a {}", from.name(), to.name()));
+            }
+            (from, to) => {
+                let lost = [(a, from.err()), (b, to.err())];
+                out.extend(lost.into_iter().filter_map(|(end, why)| Some(format!("{end}: {}", why?))));
             }
         }
     }
@@ -85,7 +92,7 @@ pub fn faults(books: &[Book], links: &Links) -> Vec<String> {
     for b in &rooms {
         for (c, e) in b.level.iter().flat_map(|lv| lv.ways()) {
             let end = End::new(b.room(), c);
-            if e.kind == Kind::Well && links.beyond(&end).is_none() {
+            if e.kind != Kind::Waterfall && links.beyond(&end).is_none() {
                 out.push(format!("{end} leads nowhere yet"));
             } else if e.kind == Kind::Waterfall && !links.fed(&end) {
                 out.push(format!("no well comes out of {end} yet"));

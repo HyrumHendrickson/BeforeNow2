@@ -10,10 +10,12 @@ pub enum Power {
     Swim,
     /// A second hand to hold things with.
     Carry,
+    /// Room in the mind for a second incantation.
+    Chant,
 }
 
 impl Power {
-    pub const ALL: [Power; 5] = [Power::Dash, Power::Leap, Power::Cling, Power::Swim, Power::Carry];
+    pub const ALL: [Power; 6] = [Power::Dash, Power::Leap, Power::Cling, Power::Swim, Power::Carry, Power::Chant];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -22,7 +24,13 @@ impl Power {
             Power::Cling => "cling",
             Power::Swim => "swim",
             Power::Carry => "carry",
+            Power::Chant => "chant",
         }
+    }
+
+    /// Whether it changes where the hero can get to.
+    pub fn moves(self) -> bool {
+        !matches!(self, Power::Carry | Power::Chant)
     }
 
     pub fn from_name(s: &str) -> Option<Power> {
@@ -32,10 +40,10 @@ impl Power {
 
 /// A set of powers.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub struct Powers([bool; 5]);
+pub struct Powers([bool; Power::ALL.len()]);
 
 impl Powers {
-    pub const EVERY: Powers = Powers([true; 5]);
+    pub const EVERY: Powers = Powers([true; Power::ALL.len()]);
 
     pub fn has(self, p: Power) -> bool {
         self.0[p as usize]

@@ -62,6 +62,9 @@ impl Scene<'_> {
     }
 
     pub(super) fn gas_fires(&mut self) {
+        if self.hero.is_some_and(|h| h.hushed) {
+            return;
+        }
         let vents = self.lv.entities.iter().filter(|e| e.kind == Kind::Vent);
         for e in vents {
             let (x, y) = vent_surface(self.lv, e);

@@ -3,6 +3,7 @@
 
 mod body;
 mod boomerang;
+mod fireball;
 pub mod foe;
 mod gas;
 mod hero;
@@ -13,6 +14,7 @@ pub mod tune;
 mod wisp;
 
 pub use boomerang::Boomerang;
+pub use fireball::Fireball;
 pub use gas::{gas, vent_surface, Gas};
 pub use hero::{Hero, Input};
 pub use journey::{Deed, Event, Find, Journey, Near, Risen, Stands};

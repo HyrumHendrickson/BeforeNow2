@@ -10,7 +10,9 @@ pub struct Issue {
 /// Mistakes that can be seen without playing the level.
 pub fn lint(lv: &Level) -> Vec<Issue> {
     let mut out = vec![];
-    for kind in [Kind::Spawn, Kind::Campfire] {
+    // Nobody has to rest indoors.
+    let house = lv.find(Kind::Doorway).is_some();
+    for kind in [Kind::Spawn, Kind::Campfire].into_iter().filter(|&k| !house || k == Kind::Spawn) {
         if lv.find(kind).is_none() {
             let text = format!("no {0}: every room has one; add it with `place {0} X Y`", kind.name());
             out.push(Issue { at: None, text });

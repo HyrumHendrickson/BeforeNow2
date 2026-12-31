@@ -17,7 +17,7 @@ pub fn graves() -> Image {
     let mut img = Image::new(GRAVE_W * Biome::ALL.len() as i32, GRAVE_H);
     for (i, b) in Biome::ALL.into_iter().enumerate() {
         let (mut one, th) = (Image::new(GRAVE_W, GRAVE_H), theme(b));
-        stone(&mut one, th, [-0.05, 0.10, -0.02][i], 1600 + i as u32);
+        stone(&mut one, th, [-0.05, 0.10, -0.02, 0.03][i], 1600 + i as u32);
         cover(&mut one, th, 1610 + i as u32);
         mound(&mut one, th, 1620 + i as u32);
         img.stamp(&one, i as i32 * GRAVE_W, 0);

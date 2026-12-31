@@ -2,6 +2,7 @@
 
 use super::{Scene, Tex};
 use crate::gear::{HEART, ICON};
+use crate::indoors::SHELVES;
 use crate::noise::{hash, rnd, smooth, FAR};
 use crate::props::MOTE;
 use crate::waterfall::{FALL_FRAMES, FALL_H, FALL_W};
@@ -32,6 +33,8 @@ impl Scene<'_> {
                 let flip = mirrored && hash(e.x, e.y, 1) % 2 == 0;
                 let form = match e.kind {
                     Kind::Cypress | Kind::Spruce => (hash(e.x, e.y, 36) % 3) as i32,
+                    Kind::Elder => i32::from(self.cast.journey.is_some_and(|j| j.beaten(e))),
+                    Kind::Shelf => (hash(e.x, e.y, 58) % SHELVES as u32) as i32,
                     Kind::Reeds => self.sway(cx as f32, foot as f32),
                     Kind::Grave | Kind::Well | Kind::Waterfall => lv.biome as i32,
                     _ => 0,
@@ -40,6 +43,8 @@ impl Scene<'_> {
                 match e.kind {
                     Kind::Well if e.letter().is_some_and(|c| self.cast.open.contains(&c)) => self.well_light(cx, foot),
                     Kind::Waterfall => self.cascade(cx, foot),
+                    Kind::Doorway => self.shine(Id::Glow, cx, foot - 28, 230, 120.0),
+                    Kind::Altar => [-21, 20].iter().for_each(|dx| self.lamp(cx + dx, foot - 42, e.x + dx)),
                     Kind::Lantern => self.lamp(cx + 6, foot - 37, e.x),
                     Kind::Cottage => self.smoke(cx + 38, foot - 140),
                     Kind::Hut => {

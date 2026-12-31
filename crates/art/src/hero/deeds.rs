@@ -11,8 +11,8 @@ use world::Power;
 
 /// Moments in each row.
 const LONG: i32 = 8;
-const ROWS: [fn(f32) -> Pose; 9] =
-    [sitting_down, sitting, stooping, playing, welcoming, showing, swimming, treading, drowning];
+const ROWS: [fn(f32) -> Pose; 11] =
+    [sitting_down, sitting, stooping, playing, welcoming, showing, swimming, treading, drowning, chanting, leaving];
 
 /// Which row and moment show a deed `t` seconds in, if this is where it is.
 pub fn cell(deed: Deed, t: f32) -> Option<(i32, i32)> {
@@ -31,6 +31,8 @@ pub fn cell(deed: Deed, t: f32) -> Option<(i32, i32)> {
         Deed::Show => (round(5.0).min((t / 0.07) as i32), 5),
         // Kicking, and getting nowhere.
         Deed::Gripped => (round(15.0), 8),
+        Deed::Cast(_) => (once(CAST), 9),
+        Deed::Enter(_) => (once(ENTER), 10),
         Deed::Swing | Deed::Throw | Deed::Sink(_) | Deed::Climb(_) | Deed::Pour(_) => return None,
     })
 }
@@ -134,6 +136,34 @@ fn showing(t: f32) -> Pose {
         feet: [(-4.0, 0.0), (4.0, 0.0)],
         open: true,
         hands: [None, Some((8.0, lerp(-18.0, -40.0, k)))],
+    }
+}
+
+/// Drawn in, and then thrown wide, with the word.
+fn chanting(t: f32) -> Pose {
+    let k = if t < 0.35 { -t / 0.35 } else { ((1.0 - t) / 0.65 * PI / 2.0).sin() };
+    Pose {
+        lean: 5.0 * k,
+        drop: 2.0 - k,
+        trail: 6.0 * k,
+        lift: 4.0 * k.max(0.0),
+        feet: [(-6.0, 0.0), (6.0, 0.0)],
+        open: true,
+        hands: [Some((-6.0 - 6.0 * k, -22.0 - 5.0 * k)), Some((9.0 + 9.0 * k, -21.0 - 6.0 * k))],
+    }
+}
+
+/// A hand to the door, and a step through it.
+fn leaving(t: f32) -> Pose {
+    let k = (t * PI).sin();
+    Pose {
+        lean: 3.0 * k,
+        drop: 0.5,
+        trail: 2.0 * k,
+        lift: 0.5,
+        feet: [(-3.5 - 2.0 * k, 0.0), (3.5 + 3.0 * k, -2.0 * k)],
+        open: true,
+        hands: [None, Some((7.0 + 7.0 * k, -19.0 - 4.0 * k))],
     }
 }
 

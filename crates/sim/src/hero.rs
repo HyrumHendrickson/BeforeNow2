@@ -14,6 +14,9 @@ pub struct Input {
     /// Speak, light, rest: whatever is close by.
     pub talk: bool,
     pub dash: bool,
+    /// Say the first incantation, or the second.
+    pub cast: bool,
+    pub cast2: bool,
     /// A shield is held up. Decided by the journey, never by a key.
     pub guard: bool,
 }
@@ -51,6 +54,8 @@ pub struct Hero {
     /// The chest is under water, and seconds spent drowning in it.
     pub deep: bool,
     pub drowning: f32,
+    /// Whatever fed the fires under this water is gone.
+    pub hushed: bool,
     safe: (f32, f32),
     held: bool,
     rising: bool,
@@ -102,6 +107,7 @@ impl Hero {
             parried: 9.0,
             deep: false,
             drowning: 0.0,
+            hushed: false,
             safe: (x, y),
             held: false,
             rising: false,
@@ -145,7 +151,12 @@ impl Hero {
         }
         self.travel(lv);
         (self.held, self.dash_held) = (inp.jump, inp.dash);
-        let harms = body::thorns(lv, self.x, self.y).into_iter().chain(gas::fires(lv, self.x, self.y, self.clock));
+        let harms = body::thorns(lv, self.x, self.y).into_iter().chain(gas::fires(
+            lv,
+            self.x,
+            self.y,
+            if self.hushed { -1.0 } else { self.clock },
+        ));
         let (stopped, hurt): (Vec<_>, Vec<_>) = harms.partition(|&from| self.stops(from));
         if !stopped.is_empty() {
             self.parried = 0.0;
@@ -292,7 +303,7 @@ impl Hero {
     pub fn wake_at(&mut self, x: f32, y: f32) {
         let fresh = Hero::at_cell(0, 0);
         let (falls, facing, clock, powers) = (self.falls, self.facing, self.clock, self.powers);
-        *self = Hero { x, y, safe: (x, y), falls, facing, clock, powers, ..fresh };
+        *self = Hero { x, y, safe: (x, y), falls, facing, clock, powers, hushed: self.hushed, ..fresh };
         self.settle();
     }
 

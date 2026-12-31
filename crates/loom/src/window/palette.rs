@@ -11,18 +11,21 @@ use macroquad::prelude::*;
 use stage::color;
 use world::{Item, Kind, Power, Tag, Tile};
 
-const ACROSS: usize = 3;
+const ACROSS: usize = 4;
 /// What can be placed, and what to say of it.
 type Entry = (Kind, Tag, String);
-const PLACES: [(Kind, &str); 4] = [
+const PLACES: [(Kind, &str); 5] = [
     (Kind::Spawn, "where a level starts when it is played alone"),
     (Kind::Campfire, "rest, mend, change what is carried. one in each room"),
     (Kind::Well, "the way out: jumped into, it leads to a waterfall elsewhere"),
     (Kind::Waterfall, "the way in: where a well comes out"),
+    (Kind::Doorway, "the way out of a building, on the inside. give the building a letter and join the two"),
 ];
-const ALIVE: [(Kind, &str); 4] = [
+const ALIVE: [(Kind, &str); 6] = [
     (Kind::Scarecrow, "comes closer whenever the hero looks away, and strikes"),
     (Kind::Troll, "stone, until the pipes are played to him. give him 25 level tiles, 9 high"),
+    (Kind::Elder, "a tree, until the pipes are played to it. give it 45 level tiles, 19 high"),
+    (Kind::Leviathan, "sleeps under a bridge over deep water until the pipes are played. give it 36 tiles"),
     (Kind::Wisp, "a light that floats, and flees the hero"),
     (Kind::Vent, "marsh gas: it bubbles, then burns"),
 ];
@@ -44,7 +47,7 @@ const SCENERY: [Kind; 16] = [
     Kind::Stabbur,
     Kind::Longship,
 ];
-const MORE: [Kind; 1] = [Kind::Cairn];
+const MORE: [Kind; 5] = [Kind::Cairn, Kind::Table, Kind::Shelf, Kind::Bed, Kind::Altar];
 const TILES: [(Tile, &str, &str); 6] = [
     (Tile::Ground, "ground", "solid earth; grass grows on top by itself (1)"),
     (Tile::Plank, "plank", "stand on it, jump up through it, drop down through it (2)"),

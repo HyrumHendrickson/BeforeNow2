@@ -40,7 +40,7 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [x] Start with nothing, and find pipes, candle, sword, shield and boomerang
 - [x] `loom check` tells which ledges need which power
 - [x] Put something worth having behind each power, in each room
-- [ ] Real words for the five ghosts, in place of the placeholders in `game/src/app/camp.rs`
+- [ ] Real words for the six ghosts, in place of the placeholders in `game/src/app/camp.rs`
 - [ ] Puzzle parts: lantern flame that can be carried, bells, weights, water levels
 - [ ] Three rooms that teach, test and twist the lantern flame
 
@@ -54,6 +54,10 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [ ] Something the fjord does that nowhere else does: slippery ice, or a wind that carries a jump
 - [ ] Two villagers who want something, and remember what you did
 - [x] First boss: the troll
+- [x] Second boss: the leviathan
+- [x] Third boss: the elder tree
+- [x] Incantations, learned from bosses
+- [x] Buildings that can be entered
 - [ ] Something at stake in beating him, beyond a life
 
 ## 5. The slice
