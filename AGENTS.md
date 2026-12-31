@@ -86,14 +86,15 @@ All the numbers live in `crates/sim/src/tune.rs`. Change feel there and nowhere 
 
 The rules live in `crates/sim/src/journey.rs`, with tests that play them.
 
-- One item at a time, changed only at a lit fire. The choice should always cost something: with the pipes you cannot fight, with the sword you cannot see.
+- One item at a time, changed only while sitting at a lit fire. The choice should always cost something: with the pipes you cannot fight, with the sword you cannot see.
 - Fire is hope. A lit fire heals, is where the fallen wake, and stays lit.
 - Harm puts the candle out. Never put it out for a reason the player could not see coming.
 - Ghosts are persons, not pick-ups. The player may always say no.
 - A swing is thrown with the whole body. What the hero does with an item is painted as one figure in `crates/art/src/hero/`, never as an item moving over a still hero.
+- Whatever takes a moment is a `Deed` (`crates/sim/src/journey/deeds.rs`): one at a time, on one clock, with a pose of its own. Everything the hero does should be seen being done, so a new action needs a new deed, not a new timer.
 - A ghost has no face, only two faint lights. It is painted with the wanderer's clean outline and flat steps of colour; soft shading and grit look foreign here.
 - What must outlast the evening goes through `sim::Saved`. A new field in `Journey` that matters to the player needs a line there, and older files must still open.
-- Never take control away: walking breaks off a tune.
+- Never take control away: moving breaks off any deed. Only the moment inside a well or a waterfall is out of the player's hands.
 
 ## Combat and puzzles (to come)
 
@@ -138,8 +139,10 @@ Coordinates are tiles from the top left, starting at 0 0, and y grows downwards.
 New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` (or `fjord`) if it is not a meadow.
 
 **Things that behave**
-- **Every room needs** one `campfire`, one `grave` with a ghost (`loom do FILE ghost dash`, `leap` or `cling`), and at least one `door`. `loom check` says what is missing, and that all of them can be reached without powers.
-- `door` is a gateway 4 tiles wide and 6 tall, and goes through as soon as it is walked into, so keep it off the main path: at an edge, or on a ledge. Leave three clear tiles beside it to arrive on. Join it with `loom link ROOM DOOR ROOM DOOR`; `loom rooms` shows the whole world.
+- **Every room needs** one `campfire`, one `grave` with a ghost (`loom do FILE ghost dash`, `leap` or `cling`), at least one `waterfall` to arrive by, and at least one `well` to leave by. `loom check` says what is missing, and that all of them can be reached without powers.
+- Passages go one way: into a `well`, and out of a `waterfall` somewhere else. Join them with `loom link ROOM WELL ROOM WATERFALL`; `loom rooms` shows the whole world, and says if some room has no way back. Several wells may share a waterfall.
+- `well` is 3 tiles wide and wants 4 clear cells above, because it is jumped into. Walking past it is safe, so it may stand on the main path.
+- `waterfall` is 5 tiles wide and 8 tall. The hero falls out from halfway up and lands about two tiles towards the middle of the room, so keep that side level and free of harm.
 - `grave` is a stone 2 tiles wide and wants 3 level tiles. Leave the 8 tiles above it open: the ghost floats there.
 - `campfire`: think of the walk to it. A candle has to get here from the last fire without a scratch, so that walk is the room's first challenge.
 - `vent` stands on the floor of a pool or on land. Its fire is about three tiles tall and rises from the water's surface. Vents in different columns burn at different times. Leave a way past that needs only patience.

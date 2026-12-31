@@ -5,7 +5,7 @@ pub struct Entity {
     pub kind: Kind,
     pub x: i32,
     pub y: i32,
-    /// The letter on a door. Nothing else has one.
+    /// The letter on a well or a waterfall. Nothing else has one.
     pub letter: Option<char>,
 }
 
@@ -87,12 +87,13 @@ impl Level {
         self.entities.iter().find(|e| e.kind == kind).map(|e| (e.x, e.y))
     }
 
-    pub fn doors(&self) -> impl Iterator<Item = (char, i32, i32)> + '_ {
-        self.entities.iter().filter_map(|e| e.letter.map(|c| (c, e.x, e.y)))
+    /// The wells and waterfalls, with their letters.
+    pub fn ways(&self) -> impl Iterator<Item = (char, &Entity)> {
+        self.entities.iter().filter_map(|e| Some((e.letter?, e)))
     }
 
-    pub fn door(&self, letter: char) -> Option<(i32, i32)> {
-        self.doors().find(|d| d.0 == letter).map(|(_, x, y)| (x, y))
+    pub fn way(&self, letter: char) -> Option<&Entity> {
+        self.ways().find(|w| w.0 == letter).map(|w| w.1)
     }
 
     pub fn resize(&mut self, w: i32, h: i32) {

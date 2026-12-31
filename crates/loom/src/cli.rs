@@ -15,9 +15,10 @@ loom - the Before Now 2 level editor
   loom run FILE < SCRIPT            make many edits, all or none
   loom render FILE OUT.png [X Y W H] [grid]
                                     paint it exactly as the game would
-  loom rooms                        where every door leads, and what is amiss
-  loom link ROOM DOOR ROOM DOOR     join two doors, as in: loom link meadow b fen a
-  loom unlink ROOM DOOR             close a passage
+  loom rooms                        where every well leads, and what is amiss
+  loom link ROOM WELL ROOM WATERFALL
+                                    join them, as in: loom link meadow b fen a
+  loom unlink ROOM WELL             close a passage
   loom sprites OUT.png              paint every sprite on one sheet
 
 Edits:
@@ -89,14 +90,14 @@ pub fn run(args: &[&str]) -> Result<(), String> {
                 return Err(format!("{} to fix", faults.len()));
             }
         }
-        ["link", room, door, room2, door2] => {
-            let end = |r: &str, d: &str| End::parse(r, d).ok_or(format!("`{d}` is not a door's letter"));
-            let (a, b) = (end(room, door)?, end(room2, door2)?);
-            println!("{a} - {b}");
+        ["link", room, way, room2, way2] => {
+            let end = |r: &str, d: &str| End::parse(r, d).ok_or(format!("`{d}` is not a letter, a to z"));
+            let (a, b) = (end(room, way)?, end(room2, way2)?);
+            println!("{a} > {b}");
             passages::join(&stage::shelf(), a, b)?;
         }
-        ["unlink", room, door] => {
-            let end = End::parse(room, door).ok_or(format!("`{door}` is not a door's letter"))?;
+        ["unlink", room, way] => {
+            let end = End::parse(room, way).ok_or(format!("`{way}` is not a letter, a to z"))?;
             passages::part(&end)?;
             println!("closed {end}");
         }

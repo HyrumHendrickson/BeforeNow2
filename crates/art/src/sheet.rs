@@ -3,7 +3,7 @@ use crate::palette::{COLD, FLAME, MURK, WISP};
 use crate::theme::theme;
 use crate::{
     fjord, fjord_sky, gear, ghost, grave, hero, hut, logo, marsh, mire, mire_sky, nature, norse, props, relics, sky,
-    stavkirke, Image,
+    stavkirke, waterfall, well, Image,
 };
 use world::{Biome, Kind};
 
@@ -67,17 +67,20 @@ pub enum Id {
     Campfire,
     CampFlame,
     Grave,
-    Gate,
-    GateLight,
+    Well,
+    WellLight,
     Ghost,
     Veil,
     Icons,
     InHand,
     HeroSwing,
+    HeroDeeds,
+    Waterfall,
+    Cascade,
 }
 
 impl Id {
-    pub const ALL: [Id; 64] = [
+    pub const ALL: [Id; 67] = [
         Id::Sky,
         Id::Clouds,
         Id::Peaks,
@@ -135,13 +138,16 @@ impl Id {
         Id::Campfire,
         Id::CampFlame,
         Id::Grave,
-        Id::Gate,
-        Id::GateLight,
+        Id::Well,
+        Id::WellLight,
         Id::Ghost,
         Id::Veil,
         Id::Icons,
         Id::InHand,
         Id::HeroSwing,
+        Id::HeroDeeds,
+        Id::Waterfall,
+        Id::Cascade,
     ];
 
     /// The picture for something placed in a level. The spawn has none.
@@ -170,22 +176,24 @@ impl Id {
             Kind::Troll => Id::Troll,
             Kind::Campfire => Id::Campfire,
             Kind::Grave => Id::Grave,
-            Kind::Door => Id::Gate,
+            Kind::Well => Id::Well,
+            Kind::Waterfall => Id::Waterfall,
         })
     }
 
     /// Size of a single frame, for pictures that hold several.
     pub fn frame(self) -> Option<(i32, i32)> {
         Some(match self {
-            Id::Hero => (hero::SIZE, hero::SIZE),
-            Id::HeroSwing => (hero::swing::W, hero::swing::H),
+            Id::Hero | Id::HeroDeeds => (hero::SIZE, hero::SIZE),
+            Id::HeroSwing => hero::SWING,
             Id::Cypress => (mire::TREE_W, mire::TREE_H),
             Id::Reeds => (mire::REED_W, 52),
             Id::Wisps => (marsh::WISP_S, marsh::WISP_S),
             Id::Flames => (marsh::FLAME_W, marsh::FLAME_H),
             Id::Spruce => (fjord::TREE_W, fjord::TREE_H),
             Id::Grave => (grave::GRAVE_W, grave::GRAVE_H),
-            Id::Gate => (relics::GATE_W, 90),
+            Id::Waterfall => (waterfall::ROCKS_W, waterfall::ROCKS_H),
+            Id::Well => (well::WELL_W, well::WELL_H),
             _ => return None,
         })
     }
@@ -249,13 +257,16 @@ impl Id {
             Id::Campfire => relics::campfire(),
             Id::CampFlame => relics::camp_flame(),
             Id::Grave => grave::graves(),
-            Id::Gate => relics::gates(),
-            Id::GateLight => relics::gate_light(),
+            Id::Well => well::wells(),
+            Id::WellLight => well::shaft(),
             Id::Ghost => ghost::ghosts(),
             Id::Veil => Image::from_fn(128, 128, |_, _| hex(0x16204a)),
             Id::Icons => gear::icons(),
             Id::InHand => gear::in_hand(),
-            Id::HeroSwing => hero::swing::sheet(),
+            Id::HeroSwing => hero::swings(),
+            Id::HeroDeeds => hero::deeds(),
+            Id::Waterfall => waterfall::rocks(),
+            Id::Cascade => waterfall::cascade(),
         }
     }
 }

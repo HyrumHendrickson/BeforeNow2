@@ -51,7 +51,8 @@ impl Level {
                 Some("at") => {
                     let kind = words.next().and_then(Kind::from_name);
                     let kind = kind.ok_or_else(|| fail("unknown kind"))?;
-                    let (words, letter) = lettered(kind, words).ok_or_else(|| fail("a door needs a letter, a to z"))?;
+                    let (words, letter) =
+                        lettered(kind, words).ok_or_else(|| fail("wells and waterfalls need a letter, a to z"))?;
                     let [x, y] = ints(words).ok_or_else(|| fail("expected `at KIND X Y`"))?;
                     if !lv.contains(x, y) {
                         return Err(fail("outside the level"));
@@ -84,13 +85,13 @@ impl Level {
     }
 }
 
-/// Splits a door's letter from the numbers before it. Other kinds have none.
+/// Splits the letter of a well or waterfall from the numbers before it. Other kinds have none.
 fn lettered<'a>(
     kind: Kind,
     words: impl Iterator<Item = &'a str>,
 ) -> Option<(std::vec::IntoIter<&'a str>, Option<char>)> {
     let mut words: Vec<&str> = words.collect();
-    let letter = if kind == Kind::Door { Some(letter(words.pop()?)?) } else { None };
+    let letter = if kind.lettered() { Some(letter(words.pop()?)?) } else { None };
     Some((words.into_iter(), letter))
 }
 
@@ -116,7 +117,7 @@ mod tests {
         lv.set(1, 2, Tile::Ground);
         lv.set(3, 1, Tile::Plank);
         lv.entities.push(Entity { kind: Kind::Oak, x: 1, y: 1, letter: None });
-        lv.entities.push(Entity { kind: Kind::Door, x: 4, y: 0, letter: Some('b') });
+        lv.entities.push(Entity { kind: Kind::Well, x: 4, y: 0, letter: Some('b') });
         lv.ghost = Some(Power::Leap);
         assert_eq!(Level::parse(&lv.to_text()), Ok(lv));
     }

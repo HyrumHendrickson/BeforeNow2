@@ -1,4 +1,4 @@
-# Which door leads to which: ROOM DOOR - ROOM DOOR
-meadow b - fen a
-fen b - fjord a
-fjord b - meadow a
+# Which well comes out of which waterfall: ROOM WELL > ROOM WATERFALL
+meadow b > fen a
+fen b > fjord a
+fjord b > meadow a

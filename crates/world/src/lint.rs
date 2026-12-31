@@ -18,7 +18,8 @@ pub fn lint(lv: &Level) -> Vec<String> {
         // The wide things look wrong, or are walked past, over an edge.
         let reach = match e.kind {
             Kind::Grave => 1,
-            Kind::Door => 1,
+            Kind::Well => 1,
+            Kind::Waterfall => 2,
             _ => 0,
         };
         if (e.x - reach..=e.x + reach).any(|x| lv.solid(x, e.y) || !lv.floor(x, e.y + 1)) && reach > 0 {
@@ -26,6 +27,14 @@ pub fn lint(lv: &Level) -> Vec<String> {
             continue;
         }
         let (n, x, y) = (e.kind.name(), e.x, e.y);
+        let headroom = match e.kind {
+            Kind::Well => 4,
+            Kind::Waterfall => 7,
+            _ => 0,
+        };
+        if (y - headroom + 1..=y).any(|y| lv.solid(x, y)) {
+            out.push(format!("{n} at {x} {y} needs {headroom} clear cells, from its foot up"));
+        }
         if lv.solid(x, y) {
             out.push(format!("{n} at {x} {y} is buried"));
         } else if e.kind != Kind::Wisp && !lv.floor(x, y + 1) {

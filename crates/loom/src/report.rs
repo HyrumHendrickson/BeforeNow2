@@ -10,7 +10,7 @@ pub fn check(lv: &Level) -> Vec<String> {
         return out;
     }
     let plain = Reach::from_spawn(lv, Powers::default());
-    for e in lv.entities.iter().filter(|e| matches!(e.kind, Kind::Campfire | Kind::Grave | Kind::Door)) {
+    for e in lv.entities.iter().filter(|e| matches!(e.kind, Kind::Campfire | Kind::Grave | Kind::Well)) {
         if !plain.has(e.x, e.y) && lv.floor(e.x, e.y + 1) {
             out.push(format!("nobody can reach the {} at {} {} without powers", e.kind.name(), e.x, e.y));
         }

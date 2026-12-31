@@ -27,7 +27,7 @@ cargo run --release -p game                       # title, settings, choose a wo
 cargo run --release -p game -- levels/my.level    # straight into one level
 ```
 
-Every journey starts in the meadow and goes on through its doors. To try one room alone, run `cargo run --release -- levels/fen.level`; nothing is saved then. Settings are kept in `settings.txt` beside the `levels` folder, and in a browser by the browser itself. On a touch screen, buttons appear when you first touch it.
+Every journey starts in the meadow and goes on down its wells: jump into one, and you fall out of a waterfall somewhere else. There is no going back up. To try one room alone, run `cargo run --release -- levels/fen.level`; nothing is saved then. Settings are kept in `settings.txt` beside the `levels` folder, and in a browser by the browser itself. On a touch screen, buttons appear when you first touch it.
 
 | Keys | |
 | --- | --- |
@@ -35,7 +35,7 @@ Every journey starts in the meadow and goes on through its doors. To try one roo
 | Space, Z, W or Up | jump; hold to jump higher; in water, kick upwards |
 | Down + jump | drop through a plank |
 | X or J | use what you hold: swing, or play |
-| E | light, rest, speak |
+| E | light, sit by a fire, open your pack while sitting, speak |
 | C, K or Shift | dash, once a ghost has taught you |
 | Esc or P | pause |
 
@@ -71,7 +71,7 @@ loom                                 # pick a level from the list, or start a ne
 
 While trying a level out, 1 to 3 change the item and T gives every power.
 
-**Joining rooms.** Give each room a door or two. On the map, click one door and then the one it should lead to. Right click a door to close it.
+**Joining rooms.** Give each room a waterfall to arrive by and a well to leave by. On the map, click a well and then the waterfall it should come out of. Right click either to close the passage.
 
 ![The map of rooms](docs/map.png)
 
@@ -85,8 +85,8 @@ loom show levels/meadow.level 0 20 60 14          # the map as text, with rulers
 loom do levels/meadow.level fill plank 40 20 5 1  # one edit
 loom run levels/meadow.level < edits.txt          # many edits, all or none
 loom check levels/meadow.level                    # mistakes, unreachable places, what needs a power
-loom rooms                                        # where every door leads
-loom link meadow b fen a                          # join two doors
+loom rooms                                        # where every well leads
+loom link meadow b fen a                          # lead a well to a waterfall
 loom render levels/meadow.level out.png           # paint it exactly as the game does
 loom help
 ```

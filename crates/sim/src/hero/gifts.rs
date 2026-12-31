@@ -64,6 +64,15 @@ impl Hero {
         self.grounded = false;
     }
 
+    /// Out of a well or a waterfall, to land beside it.
+    pub(crate) fn thrown(&mut self, vy: f32) {
+        self.vx = self.facing * RUN * 0.6;
+        self.lock = SPRING_LOCK;
+        self.vy = vy;
+        self.rising = false;
+        self.settle();
+    }
+
     pub(super) fn spring(&mut self, share: f32) {
         self.vy = -JUMP_SPEED * share;
         self.rising = true;

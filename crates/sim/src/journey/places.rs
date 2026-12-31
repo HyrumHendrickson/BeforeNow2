@@ -1,55 +1,107 @@
-//! Coming and going: doors, waking, and arriving somewhere.
+//! Coming and going: wells, waterfalls, waking, and arriving somewhere.
 
-use super::{foot, Event, Journey};
-use crate::{tune::HEARTS, Wisp};
+use super::{deeds::beside, foot, Deed, Event, Journey};
+use crate::{tune::*, Wisp};
 use world::{Kind, Level};
 
 impl Journey {
-    pub(super) fn doors(&mut self, lv: &Level, out: &mut Vec<Event>) {
+    /// A well takes whoever drops in over its rim. Walking past is safe.
+    pub(super) fn wells(&mut self, lv: &Level, from: f32) {
+        self.clear |= self.hero.grounded;
+        if !self.clear || self.taken.is_some() {
+            return;
+        }
         let (x, y) = (self.hero.x, self.hero.y);
-        let gap = |cell| {
-            let (dx, dy) = foot(cell);
-            if (y - dy).abs() < 24.0 {
-                (x - dx).abs()
-            } else {
-                f32::MAX
-            }
-        };
-        let nearest = lv.doors().map(|(c, dx, dy)| (gap((dx, dy)), c)).min_by(|a, b| a.0.total_cmp(&b.0));
-        match nearest {
-            Some((d, letter)) if d < 7.0 && self.clear => {
-                self.clear = false;
-                out.push(Event::Door(letter));
-            }
-            Some((d, _)) if d < 26.0 => {}
-            _ => self.clear = true,
+        let into = lv.ways().filter(|(_, e)| e.kind == Kind::Well).find(|(_, e)| {
+            let (cx, base) = foot((e.x, e.y));
+            let rim = base - WELL_RIM;
+            (x - cx).abs() < WELL_HALF_W && from <= rim && y > rim
+        });
+        if let Some((letter, _)) = into {
+            self.clear = false;
+            self.deed = Some((Deed::Sink(letter), 0.0));
         }
     }
 
-    /// Steps into a room through one of its doors.
-    pub fn enter(&mut self, lv: &Level, room: &str, door: char) {
-        let cell = lv.door(door).or(lv.spawn()).unwrap_or((1, 1));
+    /// Down a well or out of a waterfall, where legs are of no use. Says
+    /// whether the hero is in one.
+    pub(super) fn in_water(&mut self, lv: &Level, out: &mut Vec<Event>) -> bool {
+        let Some((deed, t)) = self.deed else { return false };
+        let (Deed::Sink(letter) | Deed::Climb(letter) | Deed::Pour(letter)) = deed else { return false };
+        let Some((cx, base)) = lv.way(letter).map(|e| foot((e.x, e.y))) else {
+            self.deed = None;
+            return false;
+        };
+        let (h, t, rim) = (&mut self.hero, t + DT, base - WELL_RIM);
+        h.clock += DT;
+        h.x += (cx - h.x).clamp(-1.0, 1.0);
+        self.deed = Some((deed, t));
+        match deed {
+            Deed::Sink(_) => {
+                h.vy = MAX_FALL;
+                h.y = rim + (t * WELL_SPEED).min(WELL_DEPTH);
+                if t >= SINK {
+                    // If the way is shut, they come back up where they went down.
+                    self.deed = Some((Deed::Climb(letter), 0.0));
+                    out.push(Event::Well(letter));
+                }
+            }
+            Deed::Climb(_) => {
+                h.vy = -WELL_SPEED;
+                h.y = rim + (WELL_DEPTH - (t - HIDDEN).max(0.0) * WELL_SPEED).max(0.0);
+                if h.y <= rim {
+                    h.y = rim;
+                    h.thrown(-0.55 * JUMP_SPEED);
+                    self.deed = None;
+                }
+            }
+            _ => {
+                h.vy = MAX_FALL;
+                h.y = base - POUR_FROM + (t - HIDDEN).max(0.0) * POUR_SPEED;
+                if t >= HIDDEN + POUR {
+                    h.thrown(POUR_SPEED);
+                    h.splash = 0.0;
+                    self.deed = None;
+                }
+            }
+        }
+        true
+    }
+
+    /// Is poured out into a room by one of its waterfalls.
+    pub fn enter(&mut self, lv: &Level, room: &str, way: char) {
+        let to = lv.way(way);
+        let cell = to.map(|e| (e.x, e.y)).or(lv.spawn()).unwrap_or((1, 1));
         self.arrive(lv, room, cell);
         // Face into the room.
         self.hero.facing = if cell.0 * 2 < lv.w { 1.0 } else { -1.0 };
+        let Some(to) = to else { return };
+        self.hero.grounded = false;
+        if to.kind == Kind::Waterfall {
+            self.hero.y -= POUR_FROM;
+            self.deed = Some((Deed::Pour(way), 0.0));
+        } else {
+            self.hero.y += WELL_DEPTH - WELL_RIM;
+            self.deed = Some((Deed::Climb(way), 0.0));
+        }
     }
 
     /// Wakes by the last fire rested at, whole again.
     pub fn wake(&mut self, lv: &Level) {
         let (x, y) = lv.find(Kind::Campfire).or(lv.spawn()).unwrap_or((1, 1));
         // Beside it, if there is level ground there, rather than in it.
-        let clear =
-            |to: i32| (x.min(to)..=x.max(to)).all(|c| lv.floor(c, y + 1) && !lv.solid(c, y) && !lv.solid(c, y - 1));
-        let cell = ([x - 2, x + 2].into_iter().find(|&to| clear(to)).unwrap_or(x), y);
+        let cell = (x + beside(lv, (x, y), -1).unwrap_or(0) * 2, y);
         self.arrive(lv, &self.rest.clone(), cell);
         self.hero.facing = if self.hero.x < (x * world::TILE) as f32 { 1.0 } else { -1.0 };
         self.hearts = HEARTS;
     }
 
     pub(super) fn arrive(&mut self, lv: &Level, room: &str, cell: (i32, i32)) {
+        // A ghost already on its way in is not left behind.
+        self.receive();
         self.room = room.into();
         self.wisps = Wisp::all(lv);
-        (self.ghost, self.tune, self.swing) = (None, None, None);
+        (self.ghost, self.deed) = (None, None);
         let (x, y) = foot(cell);
         self.hero.wake_at(x, y);
         self.clear = false;

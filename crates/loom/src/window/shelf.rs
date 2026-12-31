@@ -25,7 +25,7 @@ impl Shelf {
         let mut cards: Vec<Card> = books.iter().map(|b| Card::of(art, b)).collect();
         cards.push(Card {
             title: "how the rooms join".into(),
-            note: "every room and door on one map".into(),
+            note: "every well and waterfall on one map".into(),
             view: None,
             broken: false,
         });
@@ -65,15 +65,15 @@ impl Shelf {
 }
 
 /// Saves a new level under the first free name: a field with what every room
-/// needs, and a door at either end.
+/// needs, a waterfall to arrive by and a well to leave by.
 fn fresh(biome: Biome) -> Result<(PathBuf, Level), String> {
     let dir = levels_dir().unwrap_or_else(|| "levels".into());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let free = (1..).map(|n| dir.join(format!("{}-{n}.level", biome.name()))).find(|p| !p.exists());
     let path = free.ok_or("no free name")?;
     let mut lv = Level::new(&format!("New {}", biome.name()), 100, 36);
-    let needs = ["fill ground 0 29 100 7", "place door 3 28", "place spawn 8 28", "place campfire 14 28"];
-    let more = ["place grave 60 28", "ghost dash", "place door 96 28"];
+    let needs = ["fill ground 0 29 100 7", "place waterfall 4 28", "place spawn 9 28", "place campfire 14 28"];
+    let more = ["place grave 60 28", "ghost dash", "place well 95 28"];
     for line in needs.into_iter().chain(more).chain([format!("biome {}", biome.name()).as_str()]) {
         Cmd::parse(line)?.apply(&mut lv)?;
     }

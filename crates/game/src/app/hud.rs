@@ -3,7 +3,10 @@
 use super::App;
 use art::{palette as pal, Id, ICON};
 use macroquad::prelude::*;
-use sim::{tune::HEARTS, Item, Near};
+use sim::{
+    tune::{HEARTS, SIT_DOWN},
+    Deed, Item, Near,
+};
 use stage::Ui;
 use world::{Kind, Power, TILE};
 
@@ -44,10 +47,16 @@ impl App {
             let (dx, dy) = (j.hero.x - (x * TILE + 8) as f32, j.hero.y - ((y + 1) * TILE) as f32);
             dx.abs() < 60.0 && dy.abs() < 40.0
         });
-        let sleeping = at_grave && j.ghost.is_none() && j.tune.is_none() && !j.freed.contains(&j.room);
+        if j.doing(Deed::Sit).is_some_and(|t| t > SIT_DOWN) {
+            return self.ribbon(&format!("{key}: open your pack. Move to get up."), screen_height() * 0.74);
+        }
+        if j.deed.is_some_and(|d| d.0 != Deed::Swing) {
+            return;
+        }
+        let sleeping = at_grave && j.ghost.is_none() && j.taken.is_none() && !j.freed.contains(&j.room);
         let text = match j.near(lv) {
             Some(Near::Ghost) => format!("{key}: speak with the ghost"),
-            Some(Near::Fire) => format!("{key}: rest, and change what you carry"),
+            Some(Near::Fire) => format!("{key}: sit by the fire"),
             Some(Near::Flame) => format!("{key}: light the candle"),
             Some(Near::Kindling) => format!("{key}: light the fire"),
             Some(Near::Ashes) => "Cold ashes. A lit candle would wake them.".into(),

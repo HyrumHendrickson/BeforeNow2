@@ -1,19 +1,22 @@
-//! Which door leads to which, across every level in the folder.
+//! Which well comes out of which waterfall, across every level in the folder.
 
 use stage::{load_links, save_links, Book};
 use std::collections::BTreeSet;
-use world::{End, Links};
+use world::{End, Kind, Links};
 
-fn exists(books: &[Book], end: &End) -> Result<(), String> {
+fn find(books: &[Book], end: &End) -> Result<Kind, String> {
     let book = books.iter().find(|b| b.room() == end.room).ok_or(format!("there is no room `{}`", end.room))?;
     let lv = book.level.as_ref().map_err(|e| format!("{}: {e}", book.file))?;
-    lv.door(end.door).map(|_| ()).ok_or(format!("{} has no door `{}`", end.room, end.door))
+    lv.way(end.way).map(|e| e.kind).ok_or(format!("{} has no well or waterfall `{}`", end.room, end.way))
 }
 
-/// Joins two doors that are really there, and saves.
+/// Leads a well to a waterfall, whichever is named first, and saves.
 pub fn join(books: &[Book], a: End, b: End) -> Result<Links, String> {
-    exists(books, &a)?;
-    exists(books, &b)?;
+    let (a, b) = match (find(books, &a)?, find(books, &b)?) {
+        (Kind::Well, Kind::Waterfall) => (a, b),
+        (Kind::Waterfall, Kind::Well) => (b, a),
+        _ => return Err(format!("{a} and {b}: a passage goes from a well to a waterfall")),
+    };
     let mut links = load_links()?;
     links.join(a, b)?;
     save_links(&links)?;
@@ -29,46 +32,77 @@ pub fn part(end: &End) -> Result<Links, String> {
     Ok(links)
 }
 
-/// Each door and where it leads.
+/// Each well and where it leads, and each waterfall.
 pub fn describe(books: &[Book], links: &Links) -> Vec<String> {
     let mut out = vec![];
     for (b, lv) in books.iter().filter_map(|b| Some((b, b.level.as_ref().ok()?))) {
         out.push(format!("{} ({})", b.room(), lv.name));
-        for (c, x, y) in lv.doors() {
-            let to = links.beyond(&End::new(b.room(), c)).map_or("nowhere yet".into(), End::to_string);
-            out.push(format!("  door {c} at {x} {y} leads to {to}"));
+        for (c, e) in lv.ways() {
+            let (end, at) = (End::new(b.room(), c), format!("  {} {c} at {} {}", e.kind.name(), e.x, e.y));
+            if e.kind == Kind::Well {
+                let to = links.beyond(&end).map_or("nowhere yet".into(), End::to_string);
+                out.push(format!("{at} leads to {to}"));
+            } else {
+                let from: Vec<_> = links.pairs().iter().filter(|p| p[1] == end).map(|p| p[0].to_string()).collect();
+                out.push(format!(
+                    "{at} comes from {}",
+                    if from.is_empty() { "nowhere yet".into() } else { from.join(", ") }
+                ));
+            }
         }
     }
     out
 }
 
-/// Passages to rooms or doors that are gone, doors left open, rooms cut off.
+/// Passages between things that are not there, wells and waterfalls left out,
+/// and rooms that cannot be reached or, once entered, left.
 pub fn faults(books: &[Book], links: &Links) -> Vec<String> {
-    let mut out: Vec<String> = links
-        .pairs()
-        .iter()
-        .flatten()
-        .filter_map(|e| exists(books, e).err().map(|why| format!("{e}: {why}")))
-        .collect();
+    let mut out = vec![];
+    for [a, b] in links.pairs() {
+        for (end, want) in [(a, Kind::Well), (b, Kind::Waterfall)] {
+            match find(books, end) {
+                Err(why) => out.push(format!("{end}: {why}")),
+                Ok(kind) if kind != want => out.push(format!("{end} is a {}, not a {}", kind.name(), want.name())),
+                Ok(_) => {}
+            }
+        }
+    }
     let rooms: Vec<&Book> = books.iter().filter(|b| b.level.is_ok()).collect();
     for b in &rooms {
-        for (c, ..) in b.level.iter().flat_map(|lv| lv.doors()) {
-            if links.beyond(&End::new(b.room(), c)).is_none() {
-                out.push(format!("{} {c} leads nowhere yet", b.room()));
+        for (c, e) in b.level.iter().flat_map(|lv| lv.ways()) {
+            let end = End::new(b.room(), c);
+            if e.kind == Kind::Well && links.beyond(&end).is_none() {
+                out.push(format!("{end} leads nowhere yet"));
+            } else if e.kind == Kind::Waterfall && !links.fed(&end) {
+                out.push(format!("no well comes out of {end} yet"));
             }
         }
     }
-    let mut seen: BTreeSet<&str> = rooms.first().map(|b| b.room()).into_iter().collect();
-    for _ in &rooms {
-        for [a, b] in links.pairs() {
-            if seen.contains(a.room.as_str()) || seen.contains(b.room.as_str()) {
-                seen.extend([a.room.as_str(), b.room.as_str()]);
-            }
+    let first = rooms.first().map(|b| b.room());
+    let out_of_first = spread(&rooms, first, links, false);
+    let back_to_first = spread(&rooms, first, links, true);
+    for room in rooms.iter().map(|b| b.room()) {
+        if !out_of_first.contains(room) {
+            out.push(format!("no passage reaches {room}"));
+        } else if !back_to_first.contains(room) {
+            out.push(format!("there is no way back from {room}"));
         }
     }
-    let lost = rooms.iter().filter(|b| !seen.contains(b.room()));
-    out.extend(lost.map(|b| format!("no passage reaches {}", b.room())));
     out
+}
+
+/// The rooms that can be come to from `first`, or those it can be come to from.
+fn spread<'a>(rooms: &[&Book], first: Option<&'a str>, links: &'a Links, back: bool) -> BTreeSet<&'a str> {
+    let mut seen: BTreeSet<&str> = first.into_iter().collect();
+    for _ in rooms {
+        for [a, b] in links.pairs() {
+            let (from, to) = if back { (b, a) } else { (a, b) };
+            if seen.contains(from.room.as_str()) {
+                seen.insert(&to.room);
+            }
+        }
+    }
+    seen
 }
 
 #[cfg(test)]
@@ -76,7 +110,7 @@ mod tests {
     use super::*;
     use world::Level;
 
-    /// The rooms that ship make one world, with every door in use.
+    /// The rooms that ship make one world, with every well and waterfall in use.
     #[test]
     fn shipped_rooms_are_joined() {
         let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../levels"));

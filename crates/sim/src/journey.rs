@@ -5,7 +5,7 @@
 
 use crate::{tune::*, Hero, Input, Wisp};
 use std::collections::BTreeSet;
-use world::{Kind, Level, TILE};
+use world::{Kind, Level, Power, TILE};
 
 /// Only one can be held at a time, and only a lit fire lets it be changed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,8 +48,12 @@ pub enum Near {
 /// Something the screens should answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Event {
-    Door(char),
+    /// Down a well, and out of sight.
+    Well(char),
+    /// Seated by a fire, and mended.
     Rest,
+    /// While seated: time to look through what can be carried.
+    Pack,
     Speak,
     Hurt,
     /// The last heart is gone.
@@ -57,6 +61,8 @@ pub enum Event {
     CandleLit,
     FireLit,
     GhostRises,
+    /// The ghost has come all the way in, and brought this.
+    GhostTaken(Power),
 }
 
 #[derive(Clone, Debug)]
@@ -76,10 +82,12 @@ pub struct Journey {
     pub time: f64,
     /// Seconds since the ghost of this room began to rise.
     pub ghost: Option<f32>,
-    /// Seconds into a tune on the pipes, or a swing of the sword.
-    pub tune: Option<f32>,
-    pub swing: Option<f32>,
-    /// Doors work again once the hero has stepped clear of them.
+    /// What a ghost on its way into the hero brings, and for how long it has
+    /// been coming.
+    pub taken: Option<(Power, f32)>,
+    /// What the hero is in the middle of, and seconds into it.
+    pub deed: Option<(Deed, f32)>,
+    /// Wells work again once the hero has stood on the ground outside.
     clear: bool,
     act: bool,
     talk: bool,
@@ -105,8 +113,8 @@ impl Journey {
             rest: room.into(),
             time: 0.0,
             ghost: None,
-            tune: None,
-            swing: None,
+            taken: None,
+            deed: None,
             clear: false,
             act: true,
             talk: true,
@@ -120,58 +128,34 @@ impl Journey {
     pub fn step(&mut self, lv: &Level, inp: Input) -> Vec<Event> {
         let mut out = vec![];
         self.time += f64::from(DT);
-        self.act(inp);
-        let falls = self.hero.falls;
-        self.hero.step(lv, inp);
+        let (falls, from) = (self.hero.falls, self.hero.y);
+        let below = self.in_water(lv, &mut out);
+        if !below {
+            let legs = self.carry_on(lv, inp, &mut out);
+            self.hero.step(lv, legs);
+        }
         let at = (self.hero.x, self.hero.y);
         self.wisps.iter_mut().for_each(|w| w.step(at, self.hero.clock));
         if self.hero.falls != falls {
             self.harm(&mut out);
         }
-        self.play_on(lv, inp, &mut out);
-        if inp.talk && !self.talk {
+        self.ghost = self.ghost.map(|t| t + DT);
+        self.welcome(&mut out);
+        if inp.talk && !self.talk && !below && self.doing(Deed::Sit).is_none() {
             self.reach_out(lv, &mut out);
         }
         (self.act, self.talk) = (inp.act, inp.talk);
-        self.doors(lv, &mut out);
+        if !below {
+            self.wells(lv, from);
+        }
         out
-    }
-
-    fn act(&mut self, inp: Input) {
-        self.swing = self.swing.map(|t| t + DT).filter(|&t| t < SWING);
-        if !inp.act || self.act {
-            return;
-        }
-        match self.held {
-            Item::Sword if self.swing.is_none() => self.swing = Some(0.0),
-            Item::Pipes if self.tune.is_none() && self.hero.grounded => self.tune = Some(0.0),
-            _ => {}
-        }
     }
 
     fn harm(&mut self, out: &mut Vec<Event>) {
         self.hearts -= 1;
         self.flame = false;
-        (self.tune, self.swing) = (None, None);
+        self.deed = None;
         out.push(if self.hearts > 0 { Event::Hurt } else { Event::Fall });
-    }
-
-    /// A tune has to be finished, standing still, to be heard below ground.
-    fn play_on(&mut self, lv: &Level, inp: Input, out: &mut Vec<Event>) {
-        self.ghost = self.ghost.map(|t| t + DT);
-        let Some(t) = self.tune else { return };
-        if inp.axis != 0.0 || inp.jump || !self.hero.grounded {
-            self.tune = None;
-        } else if t < TUNE {
-            self.tune = Some(t + DT);
-        } else {
-            self.tune = None;
-            let heard = lv.ghost.is_some() && self.close(lv, Kind::Grave, EARSHOT);
-            if heard && self.ghost.is_none() && !self.freed.contains(&self.room) {
-                self.ghost = Some(0.0);
-                out.push(Event::GhostRises);
-            }
-        }
     }
 
     fn close(&self, lv: &Level, kind: Kind, within: f32) -> bool {
@@ -196,18 +180,24 @@ impl Journey {
             Some(Near::Ghost) => out.push(Event::Speak),
             Some(Near::Flame) => {
                 self.flame = true;
+                self.stoop(lv, Deed::Catch);
                 out.push(Event::CandleLit);
             }
             Some(Near::Kindling) => {
                 self.lit.insert(self.room.clone());
                 self.rest();
+                self.stoop(lv, Deed::Kindle);
                 out.push(Event::FireLit);
             }
-            Some(Near::Fire) => {
-                self.rest();
-                out.push(Event::Rest);
-            }
-            Some(Near::Ashes) | None => {}
+            Some(Near::Fire) if self.hero.grounded => self.deed = Some((Deed::Sit, 0.0)),
+            Some(Near::Fire | Near::Ashes) | None => {}
+        }
+    }
+
+    fn stoop(&mut self, lv: &Level, deed: Deed) {
+        if let Some((x, _)) = lv.find(Kind::Campfire).map(foot).filter(|_| self.hero.grounded) {
+            self.hero.facing = if self.hero.x < x { 1.0 } else { -1.0 };
+            self.deed = Some((deed, 0.0));
         }
     }
 
@@ -225,11 +215,15 @@ impl Journey {
         }
     }
 
-    /// Takes the ghost of this room in, and with it what it could do.
+    /// Opens their arms to the ghost of this room. What it could do is theirs
+    /// once it has come in.
     pub fn absorb(&mut self, lv: &Level) {
         if let (Some(power), Some(_)) = (lv.ghost, self.ghost.take()) {
-            self.hero.powers.give(power);
-            self.freed.insert(self.room.clone());
+            self.taken = Some((power, 0.0));
+            self.deed = Some((Deed::Take, 0.0));
+            if let Some((x, _)) = lv.find(Kind::Grave).map(foot) {
+                self.hero.facing = if self.hero.x < x { 1.0 } else { -1.0 };
+            }
         }
     }
 
@@ -240,7 +234,10 @@ impl Journey {
     }
 }
 
+mod deeds;
 mod places;
+
+pub use deeds::Deed;
 
 #[cfg(test)]
 mod tests;

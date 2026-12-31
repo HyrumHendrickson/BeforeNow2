@@ -16,7 +16,7 @@ pub enum Cmd {
         w: i32,
         h: i32,
     },
-    /// Doors take a letter: the one given, or the next one free.
+    /// Wells and waterfalls take a letter: the one given, or the next one free.
     Place {
         kind: Kind,
         x: i32,
@@ -40,7 +40,9 @@ impl Cmd {
     pub const HELP: &'static str = "\
 fill TILE X Y [W H]   paint a rectangle of tiles (one tile by default)
 place KIND X Y        stand something on the bottom edge of a cell
-place door X Y [A]    a gateway, lettered a to z (the next free letter by default)
+place well X Y [A]    a way out, lettered a to z (the next free letter by default)
+place waterfall X Y [A]
+                      where a well elsewhere comes out, lettered in the same way
 remove X Y            remove whatever stands in a cell
 name WORDS...         rename the level
 biome BIOME           change the country it lies in
@@ -64,7 +66,7 @@ resize W H            crop or extend right and down";
             "place" => {
                 let kind = words.next().and_then(Kind::from_name).ok_or_else(bad)?;
                 let mut v: Vec<&str> = words.collect();
-                let named = (kind == Kind::Door && v.len() == 3).then(|| v.pop()).flatten();
+                let named = (kind.lettered() && v.len() == 3).then(|| v.pop()).flatten();
                 let letter = named.map(|w| letter(w).ok_or_else(bad)).transpose()?;
                 let [x, y] = ints(v.into_iter()).ok_or_else(bad)?;
                 Cmd::Place { kind, x, y, letter }
@@ -112,10 +114,10 @@ resize W H            crop or extend right and down";
                     (e.x, e.y) == (x, y) || (single && e.kind == kind) || (letter.is_some() && e.letter == letter)
                 };
                 lv.entities.retain(|e| !clash(e));
-                let free = || ('a'..='z').find(|&c| lv.door(c).is_none());
-                let letter = if kind == Kind::Door { letter.or_else(free) } else { None };
-                if kind == Kind::Door && letter.is_none() {
-                    return Err("all 26 doors are in use".into());
+                let free = || ('a'..='z').find(|&c| lv.way(c).is_none());
+                let letter = if kind.lettered() { letter.or_else(free) } else { None };
+                if kind.lettered() && letter.is_none() {
+                    return Err("all 26 letters are in use".into());
                 }
                 lv.entities.push(Entity { kind, x, y, letter });
             }

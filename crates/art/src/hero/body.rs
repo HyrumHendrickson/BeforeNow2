@@ -11,13 +11,30 @@ use std::f32::consts::TAU;
 pub fn paint(img: &mut Image, p: &Pose) {
     let (mid, ground) = (img.w as f32 / 2.0, (img.h - 1) as f32);
     let hip = (mid + p.lean * 0.3, ground - 9.0 + p.drop * 0.6);
+    let shoulder = (mid + p.lean * 0.7 + 1.0, ground - 19.5 + p.drop);
+    let mut figure = Image::new(img.w, img.h);
     // The far leg, then the near one.
     for (i, &(fx, fy)) in p.feet.iter().enumerate() {
-        leg(img, (hip.0 + fx.signum(), hip.1), (mid + fx, ground + fy), i == 1);
+        leg(&mut figure, (hip.0 + fx.signum(), hip.1), (mid + fx, ground + fy), i == 1);
     }
-    cloak(img, p, mid, ground);
-    hood(img, p, mid, ground);
-    img.outline(INK);
+    cloak(&mut figure, p, mid, ground);
+    hood(&mut figure, p, mid, ground);
+    figure.outline(INK);
+    // One arm behind the cloak and one across it, each with its own line.
+    let [far, near] = p.hands.map(|hand| {
+        let mut arm = Image::new(img.w, img.h);
+        if let Some((x, y)) = hand {
+            sleeve(&mut arm, shoulder, (mid + x, ground + y));
+            arm.outline(INK);
+        }
+        arm
+    });
+    [far, figure, near].iter().for_each(|part| img.stamp(part, 0, 0));
+}
+
+pub fn sleeve(img: &mut Image, shoulder: Pt, hand: Pt) {
+    limb(img, shoulder, hand, 3.4, 2.4, &CLOAK[1..5], 1530);
+    disc(img, hand.0, hand.1, 1.9, hex(0xf0c8a0));
 }
 
 fn leg(img: &mut Image, hip: Pt, foot: Pt, near: bool) {

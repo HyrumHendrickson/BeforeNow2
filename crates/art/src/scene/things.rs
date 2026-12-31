@@ -3,6 +3,7 @@
 use super::{Scene, Tex};
 use crate::noise::{hash, rnd, smooth, FAR};
 use crate::props::MOTE;
+use crate::waterfall::{FALL_FRAMES, FALL_H, FALL_W};
 use crate::Id;
 use std::f32::consts::PI;
 use world::{Kind, TILE};
@@ -26,14 +27,13 @@ impl Scene<'_> {
                 let form = match e.kind {
                     Kind::Cypress | Kind::Spruce => (hash(e.x, e.y, 36) % 3) as i32,
                     Kind::Reeds => self.sway(cx as f32, foot as f32),
-                    Kind::Grave | Kind::Door => lv.biome as i32,
+                    Kind::Grave | Kind::Well | Kind::Waterfall => lv.biome as i32,
                     _ => 0,
                 };
-                if e.letter.is_some_and(|c| self.cast.open.contains(&c)) {
-                    self.gateway(cx, foot);
-                }
                 self.put(Tex::Art(id), [form * w, 0, w, h], cx - w / 2, foot - h + 2, flip, 255);
                 match e.kind {
+                    Kind::Well if e.letter.is_some_and(|c| self.cast.open.contains(&c)) => self.well_light(cx, foot),
+                    Kind::Waterfall => self.cascade(cx, foot),
                     Kind::Lantern => self.lamp(cx + 6, foot - 37, e.x),
                     Kind::Cottage => self.smoke(cx + 38, foot - 140),
                     Kind::Hut => {
@@ -57,6 +57,21 @@ impl Scene<'_> {
     fn lamp(&mut self, x: i32, y: i32, seed: i32) {
         let flicker = 215.0 + 40.0 * smooth(self.view.time * 5.0, seed as f32, FAR, 2);
         self.shine(Id::Glow, x, y, flicker as u8, 105.0);
+    }
+
+    fn cascade(&mut self, x: i32, foot: i32) {
+        let frame = self.beat(if self.view.calm { 9.0 } else { 18.0 }) % FALL_FRAMES;
+        let src = [frame * FALL_W, 0, FALL_W, FALL_H];
+        self.put(Tex::Art(Id::Cascade), src, x - FALL_W / 2, foot - FALL_H + 2, false, 255);
+        // Broken water is pale enough to be found in the dark.
+        self.light(x as f32, foot as f32 - 40.0, 88.0, 0.5);
+        for i in 0..12 {
+            let t = (self.view.time * (0.8 + 0.4 * rnd(i, 0, 1460)) + rnd(i, 1, 1460)).fract();
+            let side = (rnd(i, 2, 1460) - 0.5) * 64.0;
+            let up = 26.0 * rnd(i, 3, 1460) + 12.0;
+            let y = foot as f32 - 6.0 - up * 4.0 * t * (1.0 - t);
+            self.mote(9, x as f32 + side * (0.3 + 0.7 * t), y, false, 230.0 * (1.0 - t * t));
+        }
     }
 
     pub(super) fn mote(&mut self, kind: i32, x: f32, y: f32, flip: bool, alpha: f32) {

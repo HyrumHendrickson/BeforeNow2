@@ -2,6 +2,7 @@
 
 mod aurora;
 mod backdrop;
+mod ghost;
 mod light;
 mod marsh;
 mod plants;
@@ -59,7 +60,7 @@ pub struct Cast<'a> {
     pub wisps: &'a [Wisp],
     /// What the player carries. Without it, fires burn and graves sleep.
     pub journey: Option<&'a Journey>,
-    /// Letters of the doors that lead somewhere.
+    /// Letters of the wells that lead somewhere.
     pub open: &'a [char],
 }
 
@@ -69,13 +70,15 @@ struct Scene<'a> {
     view: View,
     hero: Option<&'a Hero>,
     cast: Cast<'a>,
+    /// Nothing is drawn below this height in the level, while it is set.
+    clip: Option<i32>,
     lights: Vec<Light>,
     shade: Option<Image>,
     out: Vec<Blit>,
 }
 
 pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast) -> Frame {
-    let mut s = Scene { art, lv, view, hero: cast.hero, cast, lights: vec![], shade: None, out: vec![] };
+    let mut s = Scene { art, lv, view, hero: cast.hero, cast, clip: None, lights: vec![], shade: None, out: vec![] };
     s.backdrop();
     s.things();
     s.tufts(false);
@@ -105,9 +108,12 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
 
 impl Scene<'_> {
     /// Adds a blit in level coordinates, unless it is out of sight.
-    fn put(&mut self, tex: Tex, src: [i32; 4], x: i32, y: i32, flip: bool, alpha: u8) {
+    fn put(&mut self, tex: Tex, mut src: [i32; 4], x: i32, y: i32, flip: bool, alpha: u8) {
+        if let Some(low) = self.clip {
+            src[3] = src[3].min(low - y);
+        }
         let (x, y) = (x - self.view.x, y - self.view.y);
-        if x < self.view.w && y < self.view.h && x + src[2] > 0 && y + src[3] > 0 {
+        if x < self.view.w && y < self.view.h && x + src[2] > 0 && y + src[3] > 0 && src[3] > 0 {
             self.out.push(Blit { tex, src, x, y, flip, alpha });
         }
     }

@@ -1,5 +1,5 @@
-//! Every room at once, with its doors where they really are. Click one door
-//! and then another to join them.
+//! Every room at once, with its wells and waterfalls where they really are.
+//! Click a well and then a waterfall to join them.
 
 use crate::{passages, picture};
 use art::{palette as pal, Art};
@@ -12,7 +12,7 @@ struct Sheet {
     title: String,
     view: Texture2D,
     /// Letter, and where in the picture, 0 to 1.
-    doors: Vec<(char, Vec2)>,
+    ways: Vec<(char, Vec2)>,
 }
 
 pub struct RoomMap {
@@ -45,14 +45,16 @@ impl RoomMap {
                 let img = picture::overview(art, lv, 640);
                 Texture2D::from_rgba8(img.w as u16, img.h as u16, &img.bytes())
             },
-            doors: lv
-                .doors()
-                .map(|(c, x, y)| (c, vec2((x as f32 + 0.5) / lv.w as f32, (y as f32 - 1.0) / lv.h as f32)))
+            ways: lv
+                .ways()
+                .map(|(c, e)| (c, vec2((e.x as f32 + 0.5) / lv.w as f32, (e.y as f32 - 1.0) / lv.h as f32)))
                 .collect(),
         });
         let sheets = sheets.collect();
         let (links, message) = match load_links() {
-            Ok(l) => (l, "click a door, then the door it should lead to. right click a door to close it".into()),
+            Ok(l) => {
+                (l, "click a well, then the waterfall it should come out of. right click either to close it".into())
+            }
             Err(e) => (Links::default(), e),
         };
         RoomMap { ui: Ui::new(), books, sheets, links, picked: None, message, scroll: 0.0 }
@@ -82,7 +84,7 @@ impl RoomMap {
         self.scroll = (self.scroll - mouse_wheel().1.signum() * 40.0).max(0.0);
         let places = self.places();
         let spot = |s: &Sheet, r: &Rect, c: char| {
-            s.doors.iter().find(|d| d.0 == c).map(|d| vec2(r.x + d.1.x * r.w, r.y + d.1.y * r.h))
+            s.ways.iter().find(|d| d.0 == c).map(|d| vec2(r.x + d.1.x * r.w, r.y + d.1.y * r.h))
         };
         let mouse = self.ui.nav.mouse;
         for (s, r) in self.sheets.iter().zip(&places) {
@@ -94,7 +96,7 @@ impl RoomMap {
             self.ui.text(&s.room, r.x + wide + 12.0, r.y + r.h + 26.0, 18.0, pal::ROCK[3]);
         }
         let at = |e: &End| {
-            self.sheets.iter().zip(&places).find(|(s, _)| s.room == e.room).and_then(|(s, r)| spot(s, r, e.door))
+            self.sheets.iter().zip(&places).find(|(s, _)| s.room == e.room).and_then(|(s, r)| spot(s, r, e.way))
         };
         for (i, [a, b]) in self.links.pairs().iter().enumerate() {
             if let (Some(a), Some(b)) = (at(a), at(b)) {
@@ -103,10 +105,11 @@ impl RoomMap {
         }
         let mut over = None;
         for (s, r) in self.sheets.iter().zip(&places) {
-            for &(c, _) in &s.doors {
+            for &(c, _) in &s.ways {
                 let (end, p) = (End::new(&s.room, c), spot(s, r, c).unwrap_or_default());
                 let near = p.distance(mouse) < 17.0;
-                let (chosen, joined) = (self.picked.as_ref() == Some(&end), self.links.beyond(&end).is_some());
+                let (chosen, joined) =
+                    (self.picked.as_ref() == Some(&end), self.links.pairs().iter().flatten().any(|e| *e == end));
                 draw_circle(p.x, p.y, if near || chosen { 17.0 } else { 14.0 }, color(pal::INK));
                 let face = if chosen {
                     pal::GOLD[2]
@@ -136,7 +139,7 @@ impl RoomMap {
         self.ui.text(&self.message, 18.0, sh - 11.0, 18.0, pal::ROCK[5]);
         let faults = passages::faults(&self.books, &self.links);
         let (text, tint) = match &faults[..] {
-            [] => ("every door leads somewhere".into(), pal::GRASS[4]),
+            [] => ("every well leads somewhere".into(), pal::GRASS[4]),
             [one] => (one.clone(), pal::CLOAK[5]),
             [first, rest @ ..] => (format!("{first}  (+{} more)", rest.len()), pal::CLOAK[5]),
         };
@@ -164,7 +167,7 @@ impl RoomMap {
                 self.settle(passages::join(&self.books, a, b), done);
             }
             (Some(end), None) => {
-                self.message = format!("{end}: now click the door it should lead to");
+                self.message = format!("{end}: now click the other side");
                 self.picked = Some(end);
             }
             (None, None) => {
@@ -186,7 +189,7 @@ impl RoomMap {
     }
 }
 
-/// A hanging thread between two doors.
+/// A hanging thread from a well to its waterfall, with drops running along it.
 fn thread(a: Vec2, b: Vec2, c: [u8; 4]) {
     let sag = 26.0 + a.distance(b) * 0.12;
     let at = |t: f32| a.lerp(b, t) + vec2(0.0, (t * (1.0 - t) * 4.0) * sag);
@@ -195,5 +198,10 @@ fn thread(a: Vec2, b: Vec2, c: [u8; 4]) {
             let (p, q) = (at(k as f32 / 24.0), at((k + 1) as f32 / 24.0));
             draw_line(p.x, p.y, q.x, q.y, wide, color(tint));
         }
+    }
+    for k in 0..5 {
+        let p = at(((get_time() as f32 * 0.25 + k as f32 / 5.0) % 1.0).min(1.0));
+        draw_circle(p.x, p.y, 5.0, color(pal::INK));
+        draw_circle(p.x, p.y, 3.5, color(pal::LIGHT));
     }
 }

@@ -1,29 +1,29 @@
-//! How rooms join: which door leads to which. Kept in one file beside the
-//! levels, so that a passage can never lead somewhere that does not lead back.
+//! How rooms join: which well comes out of which waterfall. Passages go one
+//! way. They are kept in one file beside the levels.
 
 use crate::format::letter;
 use std::fmt;
 
-/// One side of a passage: a door in a room. Rooms go by their file's name.
+/// One side of a passage: a well or a waterfall in a room. Rooms go by their file's name.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct End {
     pub room: String,
-    pub door: char,
+    pub way: char,
 }
 
 impl End {
-    pub fn new(room: &str, door: char) -> End {
-        End { room: room.into(), door }
+    pub fn new(room: &str, way: char) -> End {
+        End { room: room.into(), way }
     }
 
-    pub fn parse(room: &str, door: &str) -> Option<End> {
-        letter(door).map(|d| End::new(room, d))
+    pub fn parse(room: &str, way: &str) -> Option<End> {
+        letter(way).map(|w| End::new(room, w))
     }
 }
 
 impl fmt::Display for End {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{} {}", self.room, self.door)
+        write!(f, "{} {}", self.room, self.way)
     }
 }
 
@@ -34,27 +34,33 @@ impl Links {
     /// The file these are kept in.
     pub const FILE: &'static str = "world.links";
 
+    /// Every passage: where it starts, and where it comes out.
     pub fn pairs(&self) -> &[[End; 2]] {
         &self.0
     }
 
-    /// Where a door comes out.
+    /// Where a well comes out.
     pub fn beyond(&self, from: &End) -> Option<&End> {
-        self.0.iter().find_map(|[a, b]| if a == from { Some(b) } else { (b == from).then_some(a) })
+        self.0.iter().find(|[a, _]| a == from).map(|[_, b]| b)
     }
 
-    /// Joins two doors, undoing whatever either was joined to before.
-    pub fn join(&mut self, a: End, b: End) -> Result<(), String> {
-        if a == b {
-            return Err("a door cannot lead to itself".into());
+    /// Whether any well comes out here.
+    pub fn fed(&self, to: &End) -> bool {
+        self.0.iter().any(|[_, b]| b == to)
+    }
+
+    /// Leads one end to another, in place of wherever it led before. Several
+    /// wells may share a waterfall.
+    pub fn join(&mut self, from: End, to: End) -> Result<(), String> {
+        if from == to {
+            return Err("a well cannot lead to itself".into());
         }
-        self.part(&a);
-        self.part(&b);
-        self.0.push([a, b]);
+        self.0.retain(|[a, _]| *a != from);
+        self.0.push([from, to]);
         Ok(())
     }
 
-    /// Closes the passage through a door. Says whether there was one.
+    /// Closes every passage that starts or ends here. Says whether any did.
     pub fn part(&mut self, end: &End) -> bool {
         let before = self.0.len();
         self.0.retain(|pair| !pair.contains(end));
@@ -62,20 +68,21 @@ impl Links {
     }
 
     pub fn to_text(&self) -> String {
-        let mut s = String::from("# Which door leads to which: ROOM DOOR - ROOM DOOR\n");
-        s.extend(self.0.iter().map(|[a, b]| format!("{a} - {b}\n")));
+        let mut s = String::from("# Which well comes out of which waterfall: ROOM WELL > ROOM WATERFALL\n");
+        s.extend(self.0.iter().map(|[a, b]| format!("{a} > {b}\n")));
         s
     }
 
     pub fn parse(text: &str) -> Result<Links, String> {
         let mut links = Links::default();
         for (i, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty() && !l.starts_with('#')) {
-            let bad = || format!("line {}: expected `ROOM DOOR - ROOM DOOR`: {line}", i + 1);
+            let bad = || format!("line {}: expected `ROOM WELL > ROOM WATERFALL`: {line}", i + 1);
             let words: Vec<&str> = line.split_whitespace().collect();
-            let [room, door, "-", room2, door2] = words[..] else { return Err(bad()) };
-            let (a, b) = (End::parse(room, door).ok_or_else(bad)?, End::parse(room2, door2).ok_or_else(bad)?);
-            if links.beyond(&a).or(links.beyond(&b)).is_some() {
-                return Err(format!("line {}: a door is used twice: {line}", i + 1));
+            // Passages once went both ways, and were written with a dash.
+            let [room, way, ">" | "-", room2, way2] = words[..] else { return Err(bad()) };
+            let (a, b) = (End::parse(room, way).ok_or_else(bad)?, End::parse(room2, way2).ok_or_else(bad)?);
+            if links.beyond(&a).is_some() {
+                return Err(format!("line {}: a well is used twice: {line}", i + 1));
             }
             links.join(a, b)?;
         }
@@ -88,16 +95,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn passages_lead_both_ways_and_never_twice() {
-        let mut l = Links::parse("# note\nmeadow b - fen a\n").unwrap();
+    fn passages_lead_one_way_and_wells_only_to_one_place() {
+        let mut l = Links::parse("# note\nmeadow b > fen a\nfjord b - fen a\n").unwrap();
         let (m, f) = (End::new("meadow", 'b'), End::new("fen", 'a'));
-        assert_eq!((l.beyond(&m), l.beyond(&f)), (Some(&f), Some(&m)));
+        assert_eq!((l.beyond(&m), l.beyond(&f)), (Some(&f), None));
         l.join(m.clone(), End::new("fjord", 'c')).unwrap();
-        assert_eq!(l.beyond(&f), None);
+        assert!(l.fed(&f), "the other well still comes out there");
         assert_eq!(Links::parse(&l.to_text()), Ok(l.clone()));
         assert!(l.part(&m) && !l.part(&m));
         assert!(l.join(m.clone(), m).is_err());
-        assert!(Links::parse("a b - c d\na b - e f").is_err());
-        assert!(Links::parse("a bb - c d").is_err());
+        assert!(Links::parse("a b > c d\na b > e f").is_err());
+        assert!(Links::parse("a bb > c d").is_err());
     }
 }

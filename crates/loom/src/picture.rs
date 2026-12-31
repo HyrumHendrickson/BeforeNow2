@@ -18,10 +18,10 @@ fn write(path: &str, img: &Image) -> Result<(), String> {
 fn paint(art: &Art, lv: &Level, [x, y, w, h]: [i32; 4], bright: bool) -> Image {
     let terrain = Terrain::new(lv);
     let wisps = Wisp::all(lv);
-    let doors: Vec<char> = lv.doors().map(|d| d.0).collect();
+    let ways: Vec<char> = lv.ways().map(|d| d.0).collect();
     let hero = lv.spawn().map(|(x, y)| Hero::at_cell(x, y));
     let view = View { x, y, w, h, time: picture_time(lv), calm: false, bright };
-    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: None, open: &doors };
+    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: None, open: &ways };
     soft::render(art, &terrain, &compose(art, &terrain, lv, view, cast), w, h)
 }
 

@@ -16,7 +16,7 @@ const LEAST: [(f32, f32); 3] = [(320.0, 240.0), (400.0, 360.0), (560.0, 520.0)];
 pub struct Room {
     pub lv: Level,
     pub play: Play,
-    /// Doors that lead somewhere, which are drawn alight.
+    /// Wells that lead somewhere, which are drawn alight.
     open: Vec<char>,
     terrain: Terrain,
 }
@@ -39,7 +39,7 @@ impl Room {
 
     fn show(&mut self, links: &Links, screen: &mut Screen) {
         let leads = |c: char| links.beyond(&End::new(&self.play.journey.room, c)).is_some();
-        self.open = self.lv.doors().map(|d| d.0).filter(|&c| leads(c)).collect();
+        self.open = self.lv.ways().map(|d| d.0).filter(|&c| leads(c)).collect();
         screen.forget();
     }
 

@@ -1,9 +1,8 @@
-//! Old things every country has: resting fires, and gateways. The gate is
-//! painted once for each biome, side by side.
+//! Resting fires, and how to paint what every country has in its own colours.
 
-use crate::color::{bayer, fade, hex, step};
+use crate::color::{hex, step};
 use crate::image::{Image, CLEAR};
-use crate::noise::{rnd, smooth, FAR};
+use crate::noise::{rnd, smooth};
 use crate::palette::*;
 use crate::shape::{curve, fill, limb, Pt};
 use crate::theme::{theme, Theme};
@@ -11,7 +10,7 @@ use std::f32::consts::TAU;
 use world::Biome;
 
 /// One picture for each biome, in a row.
-fn each(w: i32, h: i32, paint: impl Fn(&mut Image, &Theme)) -> Image {
+pub fn each(w: i32, h: i32, paint: impl Fn(&mut Image, &Theme)) -> Image {
     let mut img = Image::new(w * Biome::ALL.len() as i32, h);
     for (i, b) in Biome::ALL.into_iter().enumerate() {
         let mut one = Image::new(w, h);
@@ -78,66 +77,5 @@ pub fn camp_flame() -> Image {
         } else {
             step(&FLAME, 0.12 + heat * 1.05)
         }
-    })
-}
-
-pub const GATE_W: i32 = 72;
-
-/// Two leaning stones and a lintel, standing where a path goes on.
-pub fn gates() -> Image {
-    each(GATE_W, 90, |img, th| {
-        let slab = |img: &mut Image, pts: &[Pt], seed: u32| {
-            let mut one = Image::new(img.w, img.h);
-            fill(&mut one, &curve(pts), |x, y, u, v| {
-                let grain = (smooth(x as f32 / 5.0, y as f32 / 7.0, FAR, seed) - 0.5) * 0.36;
-                step(th.rock, 0.94 - u * 0.48 - v * 0.20 + grain)
-            });
-            one.outline(th.deep);
-            img.stamp(&one, 0, 0);
-        };
-        slab(img, &[(7.0, 93.0), (8.0, 58.0), (13.0, 24.0), (21.0, 20.0), (24.0, 44.0), (23.0, 93.0)], 1370);
-        slab(img, &[(49.0, 93.0), (48.0, 46.0), (51.0, 21.0), (59.0, 23.0), (65.0, 56.0), (66.0, 93.0)], 1371);
-        slab(
-            img,
-            &[(3.0, 24.0), (6.0, 12.0), (34.0, 6.0), (64.0, 10.0), (69.0, 21.0), (50.0, 26.0), (20.0, 27.0)],
-            1372,
-        );
-        // Rings cut in the uprights, as if to be counted by hand.
-        for (cx, cy, r) in [(15, 46, 4), (15, 62, 5), (57, 50, 5), (58, 66, 4)] {
-            for k in 0..40 {
-                let a = k as f32 / 40.0 * TAU;
-                let (x, y) = (cx + (a.cos() * r as f32).round() as i32, cy + (a.sin() * r as f32).round() as i32);
-                img.put(x, y + 1, th.rock[4]);
-                img.put(x, y, th.rock[0]);
-            }
-        }
-        for x in 4..68 {
-            let top = (0..30).find(|&y| img.get(x, y)[3] > 0).unwrap_or(12);
-            let deep = (smooth(x as f32 / 7.0, 0.0, FAR, 1373) * 8.0) as i32;
-            for k in 0..deep {
-                img.put(x, top + k, step(th.turf, 0.94 - 0.12 * k as f32));
-            }
-            for k in 0..(rnd(x, 0, 1374).powi(2) * 5.0) as i32 {
-                img.put(x, top - 1 - k, step(th.turf, 0.7 + 0.08 * k as f32));
-            }
-        }
-        for x in 6..68 {
-            for k in 0..(smooth(x as f32 / 5.0, 1.0, FAR, 1375) * 9.0) as i32 - 2 {
-                if !(24..49).contains(&x) {
-                    img.put(x, 89 - k, step(th.turf, 0.45 + 0.09 * k as f32));
-                }
-            }
-        }
-    })
-}
-
-/// What shows between the stones when the way is open: light from elsewhere.
-pub fn gate_light() -> Image {
-    Image::from_fn(28, 68, |x, y| {
-        let (dx, up) = ((x as f32 - 13.5) / 14.0, 1.0 - y as f32 / 68.0);
-        let ripple = (smooth(x as f32 / 3.0, y as f32 / 13.0, FAR, 1380) - 0.5) * 0.5;
-        let v = 1.0 - dx * dx * 0.8 - up * 0.35 + ripple;
-        let a = ((v * 7.0 + bayer(x, y) * 0.6).round() / 7.0).clamp(0.0, 1.0);
-        fade(step(&[hex(0xf2c879), hex(0xffe3a4), hex(0xfff7dc)], v), (a * 200.0) as u8)
     })
 }

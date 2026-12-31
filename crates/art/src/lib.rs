@@ -34,6 +34,8 @@ pub mod soft;
 mod stavkirke;
 mod terrain;
 mod theme;
+mod waterfall;
+mod well;
 
 pub use gear::ICON;
 pub use image::Image;

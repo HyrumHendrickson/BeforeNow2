@@ -24,7 +24,7 @@ enum Mode {
     Erase(usize),
     Playing,
     Paused,
-    /// By a fire, choosing what to carry.
+    /// Sitting by a fire with the pack open, choosing what to carry.
     Camp,
     /// Listening to a ghost, and how far they have got.
     Talk(usize),
@@ -153,14 +153,14 @@ impl App {
 
     fn answer(&mut self, event: Event) {
         match event {
-            Event::Door(letter) => self.pass(letter),
+            Event::Well(letter) => self.pass(letter),
             Event::Fall => {
                 self.wake();
                 self.say("You wake beside the last fire you sat by.");
             }
             Event::Hurt => self.fade = 0.45,
-            Event::Rest => {
-                self.keep();
+            Event::Rest => self.keep(),
+            Event::Pack => {
                 self.go(Mode::Camp);
                 self.row = self.room.play.journey.held as usize;
             }
@@ -170,6 +170,11 @@ impl App {
                 self.say("The fire is lit. You can rest here now.");
                 self.keep();
             }
+            Event::GhostTaken(power) => {
+                self.say(camp::gift(power));
+                self.news.1 = 8.0;
+                self.keep();
+            }
             Event::GhostRises => self.say("Something stirs in the grave."),
         }
     }
@@ -177,8 +182,8 @@ impl App {
     fn pass(&mut self, letter: char) {
         let here = End::new(&self.room.play.journey.room, letter);
         match self.links.beyond(&here).cloned() {
-            Some(End { room, door }) => self.move_to(&room, |j, lv| j.enter(lv, &room, door)),
-            None => self.say("This gate leads nowhere yet."),
+            Some(End { room, way }) => self.move_to(&room, |j, lv| j.enter(lv, &room, way)),
+            None => self.say("Only cold water down there. This well leads nowhere yet."),
         }
     }
 

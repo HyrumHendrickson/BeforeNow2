@@ -62,9 +62,9 @@ pub const LEAP: f32 = 0.90;
 /// Clinging slows a fall to a slide. Springing off pushes away from the wall,
 /// and steering is ignored for a moment so that the push is felt.
 pub const CLING_FALL: f32 = 38.0;
-pub const SPRING_X: f32 = 205.0;
-pub const SPRING_Y: f32 = 0.94;
-pub const SPRING_LOCK: f32 = 0.15;
+pub const SPRING_X: f32 = 165.0;
+pub const SPRING_Y: f32 = 1.02;
+pub const SPRING_LOCK: f32 = 0.12;
 
 /// How much harm the hero can take, and how long they show it.
 pub const HEARTS: i32 = 5;
@@ -77,3 +77,26 @@ pub const TUNE: f32 = 1.7;
 pub const EARSHOT: f32 = 120.0;
 /// How long a ghost takes to rise before it can be spoken to.
 pub const RISE: f32 = 1.2;
+/// How long a ghost takes to come in, once asked.
+pub const TAKE: f32 = 1.9;
+
+/// Seconds to stoop to a fire, and to sit down by one; and how far from its
+/// middle the seat is.
+pub const KINDLE: f32 = 0.55;
+pub const SIT_DOWN: f32 = 0.40;
+pub const SEAT: f32 = 32.0;
+
+/// Wells: how high the rim stands, half the width that counts as the mouth,
+/// how fast the hero moves inside, and how far down they are lost to sight.
+pub const WELL_RIM: f32 = 22.0;
+pub const WELL_HALF_W: f32 = 13.0;
+pub const WELL_SPEED: f32 = 210.0;
+pub const WELL_DEPTH: f32 = 50.0;
+/// Seconds from the rim to the next room, and from arriving to being seen.
+pub const SINK: f32 = 0.55;
+pub const HIDDEN: f32 = 0.30;
+/// Waterfalls: how high up the hero comes out, how fast they are carried down,
+/// and for how long before they are thrown clear.
+pub const POUR_FROM: f32 = 78.0;
+pub const POUR_SPEED: f32 = 120.0;
+pub const POUR: f32 = 0.16;

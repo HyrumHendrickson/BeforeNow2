@@ -13,7 +13,7 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [x] Title, settings, choosing a world, pause, touch controls
 - [x] Candlewick Fen: water, will o' the wisps, marsh gas, a second palette and backdrop
 - [x] Loom opens on a list of levels, and starts new ones
-- [x] Items, candle and campfires, hearts, graves and ghosts, doors between rooms
+- [x] Items, candle and campfires, hearts, graves and ghosts, passages between rooms
 - [x] Trollvik: the fjord, the northern lights, and a third palette and backdrop
 - [ ] Play it together and tune `tune.rs` until it feels right
 - [ ] Hero art pass: cloth that follows through, a turn, a longer idle (sits, looks at butterflies)
@@ -44,7 +44,7 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 
 ## 4. A small world
 
-- [x] Doors between levels, joined on Loom's map
+- [x] One-way wells and waterfalls between levels, joined on Loom's map
 - [ ] World map drawn by the hero as they explore
 - [ ] Stream terrain chunks around the camera, for very large levels
 - [ ] Loom: several rooms at once, and copying and moving regions

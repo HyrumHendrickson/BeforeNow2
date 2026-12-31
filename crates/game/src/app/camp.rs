@@ -42,14 +42,19 @@ fn ghost(p: Power) -> (&'static str, [&'static str; 3], &'static str) {
     }
 }
 
+/// What is said once a ghost has come in.
+pub(super) fn gift(p: Power) -> &'static str {
+    ghost(p).2
+}
+
 impl App {
-    /// The three things there are to carry, side by side.
+    /// The pack: the three things there are to carry, side by side.
     pub(super) fn camp(&mut self) {
         Ui::shade(0.45);
         let (u, x, y) = (Ui::unit(), screen_width() / 2.0, screen_height() / 2.0);
         let (w, h) = (324.0 * u, 172.0 * u);
         Ui::plate(x, y - h / 2.0, w, h);
-        self.ui.centred("beside the fire", x, y - h / 2.0 + 27.0 * u, 26.0 * u, pal::LIGHT);
+        self.ui.centred("your pack", x, y - h / 2.0 + 27.0 * u, 26.0 * u, pal::LIGHT);
         self.ui.centred("what will you carry?", x, y - h / 2.0 + 43.0 * u, 16.0 * u, pal::ROCK[4]);
         let held = self.room.play.journey.held;
         self.row = (self.row as i32 + self.ui.nav.dx).rem_euclid(3) as usize;
@@ -89,7 +94,7 @@ impl App {
 
     /// The ghost speaks a line at a time; then there is a choice to make.
     pub(super) fn talk(&mut self, line: usize) {
-        let Some((name, words, gift)) = self.room.lv.ghost.map(ghost) else { return self.resume() };
+        let Some((name, words, _)) = self.room.lv.ghost.map(ghost) else { return self.resume() };
         let (u, x) = (Ui::unit(), screen_width() / 2.0);
         let (w, h) = ((screen_width() - 28.0 * u).min(430.0 * u), 104.0 * u);
         let top = screen_height() - h - 16.0 * u;
@@ -117,9 +122,6 @@ impl App {
             Some((0, _)) => {
                 self.room.play.journey.absorb(&self.room.lv);
                 self.resume();
-                self.say(gift);
-                self.news.1 = 8.0;
-                self.keep();
             }
             Some(_) => self.resume(),
             None => {}

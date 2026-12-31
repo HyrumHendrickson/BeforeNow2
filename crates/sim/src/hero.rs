@@ -245,6 +245,11 @@ impl Hero {
         self.settle();
     }
 
+    /// Whether this input asks for a jump or a dash that was not being held.
+    pub(crate) fn pressed(&self, inp: Input) -> bool {
+        (inp.jump && !self.held) || (inp.dash && !self.dash_held)
+    }
+
     /// Ignores keys still held from before, until they are pressed again.
     pub fn settle(&mut self) {
         (self.held, self.dash_held) = (true, true);

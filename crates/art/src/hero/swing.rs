@@ -5,11 +5,11 @@
 //! figure, so nothing is ever laid on top of a hero who stands still.
 
 use super::{body, frame, pose, Pose, APEX, DIVE, IDLE, RISE, RUN};
-use crate::color::{fade, hex, step};
+use crate::color::{fade, step};
 use crate::image::Image;
 use crate::noise::lerp;
 use crate::palette::*;
-use crate::shape::{disc, limb, Pt};
+use crate::shape::{limb, Pt};
 use sim::{tune::SWING, Hero};
 
 pub const W: i32 = 112;
@@ -82,7 +82,8 @@ pub fn sheet() -> Image {
 
 fn moment(i: usize, legs: Option<&Pose>) -> Image {
     let b = &BLOWS[i];
-    let mut p = Pose { lean: b.lean, drop: b.drop, trail: b.trail, lift: b.lift, feet: b.feet, open: true };
+    let mut p =
+        Pose { lean: b.lean, drop: b.drop, trail: b.trail, lift: b.lift, feet: b.feet, open: true, hands: [None; 2] };
     let mut ride = 0.0;
     if let Some(l) = legs {
         // Moving legs cannot crouch as far, and keep the cloak streaming.
@@ -118,8 +119,7 @@ fn arm(shoulder: Pt, hand: Pt, blade: f32) -> Image {
     let (nx, ny) = (-blade.sin() * 3.6, blade.cos() * 3.6);
     limb(&mut img, (gx - nx, gy - ny), (gx + nx, gy + ny), 1.2, 1.2, &GOLD, 1542);
     limb(&mut img, along(hand, blade, -3.0), along(hand, blade, 4.0), 1.3, 1.3, &BARK, 1543);
-    limb(&mut img, shoulder, hand, 3.4, 2.4, &CLOAK[1..5], 1530);
-    disc(&mut img, hand.0, hand.1, 1.9, hex(0xf0c8a0));
+    body::sleeve(&mut img, shoulder, hand);
     img.outline(INK);
     img
 }

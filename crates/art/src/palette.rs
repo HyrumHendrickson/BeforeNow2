@@ -74,6 +74,8 @@ pub const MIRE_BARK: [Rgba; 6] =
     [hex(0x161620), hex(0x25242d), hex(0x393439), hex(0x524945), hex(0x706353), hex(0x918365)];
 pub const MURK: [Rgba; 6] = [hex(0x0b161c), hex(0x122224), hex(0x1c2f2c), hex(0x2d4237), hex(0x4c6242), hex(0x8d9765)];
 pub const WISP: [Rgba; 4] = [hex(0x2f9a96), hex(0x62dcc0), hex(0xaaffd6), hex(0xf2fff2)];
+/// Falling water, from its hollows to its foam. The same in every country.
+pub const FALLS: [Rgba; 6] = [hex(0x2c5f8a), hex(0x3f80aa), hex(0x62a6c6), hex(0x96cddd), hex(0xc9ebee), hex(0xf6fffb)];
 /// Marsh gas burns blue at the foot and gold at the tip.
 pub const GASFIRE: [Rgba; 4] = [hex(0x2c50b8), hex(0x3f86e0), hex(0x7cc4f2), hex(0xd2f2ff)];
 pub const FLAME: [Rgba; 5] = [hex(0xa83a34), hex(0xe2683a), hex(0xf9a03f), hex(0xffd560), hex(0xfff6c4)];

@@ -79,12 +79,15 @@ pub enum Kind {
     Campfire,
     /// An old grave. Pipes played beside it wake whoever lies there.
     Grave,
-    /// A gateway to another room. Each has a letter; `world.links` joins them.
-    Door,
+    /// The way out of a room. Whoever drops into one is poured out of a
+    /// waterfall elsewhere. Each has a letter; `world.links` joins them.
+    Well,
+    /// Where wells come out. Nobody goes back up one.
+    Waterfall,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 24] = [
+    pub const ALL: [Kind; 25] = [
         Kind::Spawn,
         Kind::Oak,
         Kind::Birch,
@@ -108,7 +111,8 @@ impl Kind {
         Kind::Troll,
         Kind::Campfire,
         Kind::Grave,
-        Kind::Door,
+        Kind::Well,
+        Kind::Waterfall,
     ];
 
     pub fn name(self) -> &'static str {
@@ -136,13 +140,23 @@ impl Kind {
             Kind::Troll => "troll",
             Kind::Campfire => "campfire",
             Kind::Grave => "grave",
-            Kind::Door => "door",
+            Kind::Well => "well",
+            Kind::Waterfall => "waterfall",
         }
     }
 
+    /// Whether it is one side of a passage, and so has a letter.
+    pub fn lettered(self) -> bool {
+        matches!(self, Kind::Well | Kind::Waterfall)
+    }
+
     pub fn from_name(s: &str) -> Option<Kind> {
-        // What graves were called at first, in levels made then.
-        let s = if s == "barrow" { "grave" } else { s };
+        // What some things were called at first, in levels made then.
+        let s = match s {
+            "barrow" => "grave",
+            "door" => "well",
+            _ => s,
+        };
         Self::ALL.into_iter().find(|k| k.name() == s)
     }
 }

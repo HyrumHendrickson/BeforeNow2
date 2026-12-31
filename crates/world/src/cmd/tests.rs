@@ -10,7 +10,8 @@ fn prints_what_it_parses() {
         "name A B",
         "biome swamp",
         "ghost dash",
-        "place door 3 4 b",
+        "place well 3 4 b",
+        "place waterfall 3 4 c",
         "resize 9 9",
     ] {
         assert_eq!(Cmd::parse(line).unwrap().to_string(), line);
@@ -32,10 +33,12 @@ fn keeps_one_spawn_and_clips_fills() {
 }
 
 #[test]
-fn doors_take_the_next_free_letter() {
+fn ways_share_their_letters_and_take_the_next_free() {
     let mut lv = Level::new("t", 9, 4);
-    for line in ["place door 0 0", "place door 2 0 c", "place door 4 0", "place door 6 0 a"] {
+    for line in ["place well 0 0", "place waterfall 2 0 c", "place waterfall 4 0", "place door 6 0 a"] {
         Cmd::parse(line).unwrap().apply(&mut lv).unwrap();
     }
-    assert_eq!(lv.doors().collect::<Vec<_>>(), [('c', 2, 0), ('b', 4, 0), ('a', 6, 0)]);
+    let ways: Vec<_> = lv.ways().map(|(c, e)| (c, e.kind, e.x)).collect();
+    // `door` is what wells were called at first.
+    assert_eq!(ways, [('c', Kind::Waterfall, 2), ('b', Kind::Waterfall, 4), ('a', Kind::Well, 6)]);
 }

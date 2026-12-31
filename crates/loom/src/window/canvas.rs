@@ -107,7 +107,7 @@ pub fn draw(ed: &mut Editor) {
     let (w, h) = ((sw / ed.scale).ceil().max(1.0) as i32, (sh / ed.scale).ceil().max(1.0) as i32);
     let (mut hero, mut time) = (None, get_time() as f32);
     let (mut wisps, mut journey) = (Wisp::all(&ed.lv), None);
-    let doors: Vec<char> = ed.lv.doors().map(|d| d.0).collect();
+    let ways: Vec<char> = ed.lv.ways().map(|d| d.0).collect();
     if let Some(play) = &mut ed.play {
         play.update(&ed.lv, keys(), get_frame_time());
         let (x, y) = play.corner(&ed.lv, w, h);
@@ -129,7 +129,7 @@ pub fn draw(ed: &mut Editor) {
         calm: false,
         bright: ed.play.is_none(),
     };
-    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: journey.as_ref(), open: &doors };
+    let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: journey.as_ref(), open: &ways };
     let frame = compose(&ed.art, &ed.terrain, &ed.lv, view, cast);
     ed.screen.show(&frame, w, h, PANEL, 0.0, ed.scale);
     if ed.play.is_none() {
@@ -167,8 +167,8 @@ fn overlay(ed: &Editor, sw: f32, sh: f32) {
         let p = at(x, y);
         draw_rectangle(p.x, p.y, w as f32 * size, size, Color::new(0.95, 0.15, 0.25, 0.35));
     }
-    for (c, x, y) in ed.lv.doors() {
-        let p = at(x, y - 6);
+    for (c, e) in ed.lv.ways() {
+        let p = at(e.x, e.y - 6);
         draw_circle(p.x + size / 2.0, p.y + size / 2.0, 13.0, color(pal::INK));
         draw_text(c.to_string(), p.x + size / 2.0 - 5.0, p.y + size / 2.0 + 6.0, 24.0, color(pal::GOLD[2]));
     }
