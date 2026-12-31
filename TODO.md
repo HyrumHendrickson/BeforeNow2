@@ -29,16 +29,18 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [ ] Hit feel: freeze frames, sparks, push, camera nudge
 - [x] Hearts, hurt, death, and a fire to wake beside
 - [x] Save the journey at each fire, and carry on from the title
-- [ ] First creature from folklore: small, ground-bound, one honest attack
+- [x] First creature from folklore: small, ground-bound, one honest attack
 - [ ] Second creature: airborne, forces the player to jump
-- [ ] An `enemy` kind in Loom, with patrol ranges shown
+- [x] Creatures in Loom
+- [ ] Show in Loom how far each creature will go
 
 ## 3. The first tool
 
-- [x] Dash, second jump and wall cling, each from a ghost
+- [x] Dash, second jump, wall cling, swimming and a second hand, each from a ghost
+- [x] Start with nothing, and find pipes, candle, sword, shield and boomerang
 - [x] `loom check` tells which ledges need which power
-- [ ] Put something worth having behind each power, in each room
-- [ ] Real words for the three ghosts, in place of the placeholders in `game/src/app/camp.rs`
+- [x] Put something worth having behind each power, in each room
+- [ ] Real words for the five ghosts, in place of the placeholders in `game/src/app/camp.rs`
 - [ ] Puzzle parts: lantern flame that can be carried, bells, weights, water levels
 - [ ] Three rooms that teach, test and twist the lantern flame
 
@@ -47,11 +49,12 @@ Each stage ends with something playable. Finish one before starting the next. Wo
 - [x] One-way wells and waterfalls between levels, joined on Loom's map
 - [ ] World map drawn by the hero as they explore
 - [ ] Stream terrain chunks around the camera, for very large levels
-- [ ] Loom: several rooms at once, and copying and moving regions
+- [x] Loom: selecting, copying and moving regions, also between rooms
 - [ ] Give the fen its own creatures
 - [ ] Something the fjord does that nowhere else does: slippery ice, or a wind that carries a jump
 - [ ] Two villagers who want something, and remember what you did
-- [ ] First boss, at the end of a real path
+- [x] First boss: the troll
+- [ ] Something at stake in beating him, beyond a life
 
 ## 5. The slice
 
@@ -69,8 +72,10 @@ Known weak spots. Beauty is the first pillar, so clear some of these in every st
 - [ ] Brambles need a stronger silhouette, to read as danger at a glance
 - [ ] Oak and birch have one form each; paint three, as the cypress has
 - [ ] Still water should hold reflections
-- [ ] The hero needs a swimming pose, and visible breath in the cold
+- [x] The hero swims, and drowns, in poses of their own
+- [ ] Visible breath in the cold
 - [ ] Tree crowns in the fen's backdrop are too round
+- [x] Caves have earth behind them, not sky
 - [ ] The inside of the earth could hold roots, burrows and old things
 - [ ] A foreground layer: grasses and boughs passing close to the eye
 - [ ] Choose how hand-drawn sprites (Aseprite) will sit beside painted-by-code ones

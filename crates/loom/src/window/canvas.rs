@@ -1,26 +1,35 @@
-use super::{
-    editor::{Editor, Tool},
-    BAR, PANEL,
-};
+//! The live view of the level, and what lies under the pointer in it.
+
+use super::{editor::Editor, overlay, BAR, LEFT, RIGHT, TOP};
 use art::{
-    palette as pal,
     scene::{compose, Cast, View},
+    Id, GHOST_H, HEART, ICON, MIDDLE,
 };
 use macroquad::prelude::*;
-use sim::Wisp;
-use stage::{color, keys};
-use world::{Cmd, Kind, Tile, TILE};
+use sim::{Event, Find, Wisp};
+use stage::keys;
+use world::{Entity, Kind, Tag, TILE};
 
-const T: f32 = TILE as f32;
+pub const T: f32 = TILE as f32;
 
-fn over_canvas() -> bool {
-    let (x, y) = mouse_position();
-    x > PANEL && y < screen_height() - BAR
+/// The room there is for the canvas, in screen pixels.
+pub fn size() -> Vec2 {
+    vec2(screen_width() - LEFT - RIGHT, screen_height() - TOP - BAR).max(vec2(64.0, 64.0))
+}
+
+pub fn over_canvas() -> bool {
+    let (p, s) = (Vec2::from(mouse_position()), size());
+    Rect::new(LEFT, TOP, s.x, s.y).contains(p)
 }
 
 /// The game pixel under a screen position.
-fn under(ed: &Editor, (x, y): (f32, f32)) -> Vec2 {
-    ed.cam.floor() + vec2(x - PANEL, y) / ed.scale
+pub fn under(ed: &Editor, (x, y): (f32, f32)) -> Vec2 {
+    ed.cam.floor() + vec2(x - LEFT, y - TOP) / ed.scale
+}
+
+/// Where the corner of a cell is on the screen.
+pub fn at(ed: &Editor, x: i32, y: i32) -> Vec2 {
+    (vec2(x as f32, y as f32) * T - ed.cam.floor()) * ed.scale + vec2(LEFT, TOP)
 }
 
 pub fn cell(ed: &Editor) -> (i32, i32) {
@@ -28,158 +37,112 @@ pub fn cell(ed: &Editor) -> (i32, i32) {
     (p.x.floor() as i32, p.y.floor() as i32)
 }
 
-pub fn mouse(ed: &mut Editor) {
-    if ed.play.is_some() {
-        return;
+/// The cell under the pointer, or the middle of the view if it is elsewhere.
+pub fn pointed(ed: &Editor) -> (i32, i32) {
+    if over_canvas() {
+        return cell(ed);
     }
-    let wheel = mouse_wheel().1;
-    if over_canvas() && wheel != 0.0 {
-        // Zoom around the pointer.
-        let at = under(ed, mouse_position());
-        ed.scale = (ed.scale + wheel.signum()).clamp(1.0, 5.0);
-        ed.cam += at - under(ed, mouse_position());
-    }
-    if is_mouse_button_down(MouseButton::Middle) || is_key_down(KeyCode::Space) {
-        let slide = mouse_delta_position() * vec2(screen_width(), screen_height()) / 2.0;
-        ed.cam += slide / ed.scale;
-        return;
-    }
-    let here = cell(ed);
-    let erase = is_mouse_button_down(MouseButton::Right);
-    if over_canvas() && (is_mouse_button_pressed(MouseButton::Left) || is_mouse_button_pressed(MouseButton::Right)) {
-        ed.mark();
-        ed.drag = Some((here, here));
-        if !boxing(ed) {
-            touch(ed, here, erase);
+    let p = (ed.cam + size() / ed.scale / 2.0) / T;
+    (p.x as i32, p.y as i32)
+}
+
+/// The picture of a thing: which sheet, and which part of it.
+pub fn picture_of(ed: &Editor, kind: Kind, tag: Tag) -> (Id, Rect) {
+    let id = Id::of(kind).unwrap_or(Id::Hero);
+    let img = ed.art.get(id);
+    let (w, h) = id.frame().unwrap_or((img.w, img.h));
+    let column = match (kind, tag) {
+        (_, Tag::Item(i)) => i as i32,
+        (Kind::Grave | Kind::Well | Kind::Waterfall, _) => ed.lv.biome as i32,
+        _ => 0,
+    };
+    (id, Rect::new((column * w) as f32, 0.0, w as f32, h as f32))
+}
+
+/// The hood of the ghost in a grave, to know it by.
+pub fn portrait(p: world::Power) -> (Id, Rect) {
+    let (mid, row) = (MIDDLE[p as usize] as f32, p as i32 * GHOST_H);
+    (Id::Ghost, Rect::new(mid - 22.0, row as f32 + 10.0, 50.0, 50.0))
+}
+
+/// The part of the level a thing's picture covers, in game pixels.
+pub fn bounds(ed: &Editor, e: &Entity) -> Rect {
+    let (_, src) = picture_of(ed, e.kind, e.tag);
+    let (cx, foot) = (e.x as f32 * T + T / 2.0, (e.y + 1) as f32 * T);
+    match e.kind {
+        Kind::Item | Kind::Wisp => {
+            let side = ICON as f32;
+            Rect::new(cx - side / 2.0, foot - 14.0 - side / 2.0, side, side)
         }
+        _ => Rect::new(cx - src.w / 2.0, foot - src.h + 2.0, src.w, src.h),
     }
-    let Some((start, last)) = ed.drag else { return };
-    if is_mouse_button_down(MouseButton::Left) || erase {
-        if !boxing(ed) && here != last {
-            line(last, here).for_each(|c| touch(ed, c, erase));
-        }
-        ed.drag = Some((start, here));
-        return;
-    }
-    if boxing(ed) {
-        let [x, y, w, h] = span(start, here);
-        let tile = match ed.tool {
-            Tool::Tile(t) if !is_mouse_button_released(MouseButton::Right) => t,
-            _ => Tile::Air,
-        };
-        ed.apply(Cmd::Fill { tile, x, y, w, h });
-    }
-    ed.drag = None;
 }
 
-/// Shift drags a box of tiles. Things are only ever placed one at a time.
-fn boxing(ed: &Editor) -> bool {
-    let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
-    shift && matches!(ed.tool, Tool::Tile(_))
-}
-
-fn span(a: (i32, i32), b: (i32, i32)) -> [i32; 4] {
-    [a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs() + 1, (a.1 - b.1).abs() + 1]
-}
-
-/// Every cell between two, so quick strokes leave no gaps.
-fn line(a: (i32, i32), b: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
-    let n = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
-    let at = move |p: i32, q: i32, i: i32| p + ((q - p) as f32 * i as f32 / n as f32).round() as i32;
-    (1..=n).map(move |i| (at(a.0, b.0, i), at(a.1, b.1, i)))
-}
-
-/// Uses the current tool on one cell. Erasing takes things before tiles.
-fn touch(ed: &mut Editor, (x, y): (i32, i32), erase: bool) {
-    if !ed.lv.contains(x, y) {
-        return;
-    }
-    match ed.tool {
-        Tool::Thing(kind) if !erase => ed.apply(Cmd::Place { kind, x, y, letter: None }),
-        Tool::Tile(tile) if !erase && tile != Tile::Air => ed.apply(Cmd::Fill { tile, x, y, w: 1, h: 1 }),
-        _ if ed.lv.entities.iter().any(|e| (e.x, e.y) == (x, y)) => ed.apply(Cmd::Remove { x, y }),
-        _ => ed.apply(Cmd::Fill { tile: Tile::Air, x, y, w: 1, h: 1 }),
-    }
+/// The thing under the pointer. Of several, the smallest is meant.
+pub fn hit(ed: &Editor) -> Option<Entity> {
+    let p = under(ed, mouse_position());
+    let area = |e: &Entity| bounds(ed, e).w * bounds(ed, e).h;
+    let (x, y) = cell(ed);
+    // Whatever stands in the very cell comes first.
+    let here = ed.lv.at(x, y).copied();
+    here.or_else(|| {
+        let under = ed.lv.entities.iter().filter(|e| bounds(ed, e).contains(p));
+        under.min_by(|a, b| area(a).total_cmp(&area(b))).copied()
+    })
 }
 
 pub fn draw(ed: &mut Editor) {
-    let (sw, sh) = (screen_width() - PANEL, screen_height() - BAR);
-    let (w, h) = ((sw / ed.scale).ceil().max(1.0) as i32, (sh / ed.scale).ceil().max(1.0) as i32);
+    let room = size();
+    // Far out, the scene is painted small and only then shrunk further.
+    let (w, h) = ((room.x / ed.scale).ceil() as i32, (room.y / ed.scale).ceil() as i32);
     let (mut hero, mut time) = (None, get_time() as f32);
     let (mut wisps, mut journey) = (Wisp::all(&ed.lv), None);
-    let ways: Vec<char> = ed.lv.ways().map(|d| d.0).collect();
+    let ways: Vec<char> = ed.lv.ways().map(|w| w.0).collect();
     if let Some(play) = &mut ed.play {
-        play.update(&ed.lv, keys(), get_frame_time());
+        for event in play.update(&ed.lv, keys(), get_frame_time()) {
+            if let Some(text) = told(event) {
+                ed.message = text;
+            }
+        }
         let (x, y) = play.corner(&ed.lv, w, h);
         ed.cam = vec2(x as f32, y as f32);
         time = play.journey.hero.clock;
         wisps.clone_from(&play.journey.wisps);
         journey = Some(play.journey.clone());
         hero = Some(play.shown());
+        // There is nobody here to talk to a ghost, so it gives what it has.
+        if play.journey.ghost.is_some_and(|g| g.time > sim::tune::RISE + 0.6) {
+            play.journey.absorb();
+        }
     } else if let Some((x, y)) = ed.lv.spawn() {
         hero = Some(sim::Hero::at_cell(x, y));
     }
     ed.screen.sync(&ed.terrain);
-    let view = View {
-        x: ed.cam.x.floor() as i32,
-        y: ed.cam.y.floor() as i32,
-        w,
-        h,
-        time,
-        calm: false,
-        bright: ed.play.is_none(),
-    };
+    let bright = ed.play.is_none() && !ed.dark;
+    let view = View { x: ed.cam.x.floor() as i32, y: ed.cam.y.floor() as i32, w, h, time, calm: false, bright };
     let cast = Cast { hero: hero.as_ref(), wisps: &wisps, journey: journey.as_ref(), open: &ways };
     let frame = compose(&ed.art, &ed.terrain, &ed.lv, view, cast);
-    ed.screen.show(&frame, w, h, PANEL, 0.0, ed.scale);
-    if ed.play.is_none() {
-        overlay(ed, sw, sh);
+    ed.screen.show(&frame, w, h, LEFT, TOP, ed.scale);
+    if let Some(play) = &ed.play {
+        overlay::hearts(ed, play.journey.hearts, play.journey.life, HEART);
+    } else {
+        overlay::draw(ed);
     }
 }
 
-fn overlay(ed: &Editor, sw: f32, sh: f32) {
-    let size = T * ed.scale;
-    let at = |x: i32, y: i32| (vec2(x as f32, y as f32) * T - ed.cam.floor()) * ed.scale + vec2(PANEL, 0.0);
-    let (o, end) = (at(0, 0), at(ed.lv.w, ed.lv.h));
-    if ed.grid {
-        for x in 0..=ed.lv.w {
-            let (px, a) = (at(x, 0).x, if x % 10 == 0 { 0.32 } else { 0.10 });
-            if (PANEL..PANEL + sw).contains(&px) {
-                draw_line(px, o.y.max(0.0), px, end.y.min(sh), 1.0, Color::new(1.0, 1.0, 1.0, a));
-            }
-        }
-        for y in 0..=ed.lv.h {
-            let (py, a) = (at(0, y).y, if y % 10 == 0 { 0.32 } else { 0.10 });
-            draw_line(o.x.max(PANEL), py, end.x, py, 1.0, Color::new(1.0, 1.0, 1.0, a));
-        }
-    }
-    // Beyond the level there is nothing, whatever the backdrop suggests.
-    let shade = Color::new(0.10, 0.09, 0.16, 0.8);
-    let (x0, y0) = (o.x.clamp(PANEL, PANEL + sw), o.y.clamp(0.0, sh));
-    let (x1, y1) = (end.x.clamp(PANEL, PANEL + sw), end.y.clamp(0.0, sh));
-    draw_rectangle(PANEL, 0.0, x0 - PANEL, sh, shade);
-    draw_rectangle(x1, 0.0, PANEL + sw - x1, sh, shade);
-    draw_rectangle(x0, 0.0, x1 - x0, y0, shade);
-    draw_rectangle(x0, y1, x1 - x0, sh - y1, shade);
-    draw_rectangle_lines(o.x, o.y, end.x - o.x, end.y - o.y, 4.0, Color::new(1.0, 0.85, 0.5, 0.8));
-    // Footholds nobody can get to.
-    for &(x, y, w) in &ed.missed {
-        let p = at(x, y);
-        draw_rectangle(p.x, p.y, w as f32 * size, size, Color::new(0.95, 0.15, 0.25, 0.35));
-    }
-    for (c, e) in ed.lv.ways() {
-        let p = at(e.x, e.y - 6);
-        draw_circle(p.x + size / 2.0, p.y + size / 2.0, 13.0, color(pal::INK));
-        draw_text(c.to_string(), p.x + size / 2.0 - 5.0, p.y + size / 2.0 + 6.0, 24.0, color(pal::GOLD[2]));
-    }
-    if ed.lv.spawn().is_none() && ed.tool != Tool::Thing(Kind::Spawn) {
-        draw_text("this level has no spawn yet", PANEL + 16.0, 28.0, 22.0, RED);
-    }
-    if over_canvas() {
-        let here = cell(ed);
-        let start = ed.drag.filter(|_| boxing(ed)).map_or(here, |d| d.0);
-        let [x, y, w, h] = span(start, here);
-        let p = at(x, y);
-        draw_rectangle_lines(p.x, p.y, w as f32 * size, h as f32 * size, 3.0, Color::new(1.0, 0.95, 0.7, 0.95));
-    }
+/// What to say of an event while trying a level out.
+fn told(event: Event) -> Option<String> {
+    Some(match event {
+        Event::Found(Find::Item(i)) => format!("found the {}", i.name()),
+        Event::Found(Find::Life) => "one more heart".into(),
+        Event::GhostRises => "a ghost rises".into(),
+        Event::GhostTaken(p) => format!("the ghost gave: {}", p.name()),
+        Event::Well(c) => format!("well {c}: in the game this leads on"),
+        Event::FireLit => "the fire is lit".into(),
+        Event::Hurt | Event::Struck => "hurt".into(),
+        Event::Seized => "caught".into(),
+        Event::Roused => "something great wakes".into(),
+        Event::Fall => "the last heart is gone".into(),
+        _ => return None,
+    })
 }

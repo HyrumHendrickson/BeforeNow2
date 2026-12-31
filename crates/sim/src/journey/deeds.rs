@@ -1,15 +1,19 @@
 //! What the hero is in the middle of doing. There is one deed at a time, and
 //! one clock for it, so whatever takes a moment is handled here and shown by
-//! a pose in `art::hero`. Moving always breaks a deed off, save in a well or a waterfall.
+//! a pose in `art::hero`. Moving breaks a deed off, unless it is one that arms can do while legs do
+//! another, or the hero is in a well or a waterfall.
 
-use super::{foot, Event, Item, Journey};
+use super::{foot, Event, Journey};
 use crate::{tune::*, Input};
-use world::{Kind, Level, TILE};
+use world::{Item, Kind, Level, TILE};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Deed {
     Swing,
+    Throw,
     Tune,
+    /// Holding a find up to the light.
+    Show,
     /// Stooping to a fire: to give it the candle's flame, or to take one.
     Kindle,
     Catch,
@@ -17,6 +21,8 @@ pub enum Deed {
     Sit,
     /// Arms wide, while a ghost comes in.
     Take,
+    /// Held in a creature's fist.
+    Gripped,
     /// Going down the well with this letter, and coming back up if the way is
     /// shut; and being poured out of the waterfall with this letter.
     Sink(char),
@@ -34,15 +40,15 @@ impl Journey {
     /// for the hero's legs.
     pub(super) fn carry_on(&mut self, lv: &Level, inp: Input, out: &mut Vec<Event>) -> Input {
         let stirred = inp.axis != 0.0 || self.hero.pressed(inp) || !self.hero.grounded;
-        if stirred && self.deed.is_some_and(|d| d.0 != Deed::Swing) {
+        if stirred && self.deed.is_some_and(|d| !matches!(d.0, Deed::Swing | Deed::Throw)) {
             self.deed = None;
         }
-        let (act, talk) = (inp.act && !self.act, inp.talk && !self.talk);
+        let (acts, talk) = ([inp.act && !self.act[0], inp.act2 && !self.act[1]], inp.talk && !self.talk);
         if let Some(t) = self.doing(Deed::Sit) {
-            if t > SIT_DOWN && (act || talk) {
+            if t > SIT_DOWN && (acts[0] || acts[1] || talk) {
                 out.push(Event::Pack);
             }
-            return Input { axis: self.settle_down(lv, t, out), act: false, talk: false, ..inp };
+            return Input { axis: self.settle_down(lv, t, out), act: false, act2: false, talk: false, ..inp };
         }
         self.deed = self.deed.map(|(d, t)| (d, t + DT));
         match self.deed {
@@ -51,26 +57,35 @@ impl Journey {
                 self.heard(lv, out);
             }
             Some((Deed::Swing, t)) if t >= SWING => self.deed = None,
+            Some((Deed::Throw, t)) if t >= THROW => self.deed = None,
+            Some((Deed::Show, _)) if self.find.is_none() || acts != [false; 2] => self.deed = None,
             Some((Deed::Kindle | Deed::Catch, t)) if t >= KINDLE => self.deed = None,
             Some((Deed::Take, t)) if t >= TAKE + 0.4 => self.deed = None,
             _ => {}
         }
-        if act {
-            match self.held {
-                Item::Sword if self.deed.is_none() => self.deed = Some((Deed::Swing, 0.0)),
-                Item::Pipes if self.deed.is_none() && self.hero.grounded => self.deed = Some((Deed::Tune, 0.0)),
-                _ => {}
+        for (item, pressed) in self.held.into_iter().zip(acts) {
+            if let Some(item) = item.filter(|_| pressed) {
+                self.use_item(item);
             }
         }
-        inp
+        let up = |hand: usize, down: bool| down && self.held[hand] == Some(Item::Shield);
+        let guard = (up(0, inp.act) || up(1, inp.act2)) && self.deed.is_none();
+        Input { guard, ..inp }
     }
 
-    /// A tune played to its end is heard below ground.
-    fn heard(&mut self, lv: &Level, out: &mut Vec<Event>) {
-        let near = lv.ghost.is_some() && self.close(lv, Kind::Grave, EARSHOT);
-        if near && self.ghost.is_none() && self.taken.is_none() && !self.freed.contains(&self.room) {
-            self.ghost = Some(0.0);
-            out.push(Event::GhostRises);
+    /// The shield is not here: it works for as long as its key is down.
+    fn use_item(&mut self, item: Item) {
+        if self.deed.is_some() || self.hero.drowning > 0.0 {
+            return;
+        }
+        match item {
+            Item::Sword => self.deed = Some((Deed::Swing, 0.0)),
+            Item::Boomerang if self.boomerang.is_none() => {
+                self.deed = Some((Deed::Throw, 0.0));
+                self.throw();
+            }
+            Item::Pipes if self.hero.grounded => self.deed = Some((Deed::Tune, 0.0)),
+            _ => {}
         }
     }
 
@@ -94,22 +109,6 @@ impl Journey {
             self.deed = Some((Deed::Sit, t + DT));
         }
         0.0
-    }
-
-    /// A ghost on its way in arrives whatever the hero does meanwhile.
-    pub(super) fn welcome(&mut self, out: &mut Vec<Event>) {
-        self.taken = self.taken.map(|(p, t)| (p, t + DT));
-        if let Some((power, _)) = self.taken.filter(|&(_, t)| t >= TAKE) {
-            self.receive();
-            out.push(Event::GhostTaken(power));
-        }
-    }
-
-    pub(super) fn receive(&mut self) {
-        if let Some((power, _)) = self.taken.take() {
-            self.hero.powers.give(power);
-            self.freed.insert(self.room.clone());
-        }
     }
 }
 

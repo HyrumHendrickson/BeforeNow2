@@ -1,6 +1,6 @@
 use crate::{passages, picture, report};
 use std::io::Read;
-use world::{Biome, Cmd, End, Kind, Level, Power, Tile};
+use world::{Biome, Cmd, End, Item, Kind, Level, Power, Tile};
 
 const HELP: &str = "\
 loom - the Before Now 2 level editor
@@ -13,9 +13,10 @@ loom - the Before Now 2 level editor
   loom check FILE                   find mistakes and places nobody can reach
   loom do FILE EDIT...              make one edit
   loom run FILE < SCRIPT            make many edits, all or none
-  loom render FILE OUT.png [X Y W H] [grid]
-                                    paint it exactly as the game would
-  loom rooms                        where every well leads, and what is amiss
+  loom render FILE OUT.png [X Y W H] [grid] [bright]
+                                    paint it exactly as the game would, or with a
+                                    grid, or with dark places as if by day
+  loom rooms                        where every well leads, where every find is, and what is amiss
   loom link ROOM WELL ROOM WATERFALL
                                     join them, as in: loom link meadow b fen a
   loom unlink ROOM WELL             close a passage
@@ -63,7 +64,7 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             let lv = load(path)?;
             report::gated(&lv).iter().for_each(|g| println!("note: {g}"));
             let found = report::check(&lv);
-            found.iter().for_each(|f| println!("{f}"));
+            found.iter().for_each(|f| println!("{}", f.text));
             if !found.is_empty() {
                 return Err(format!("{} to fix", found.len()));
             }
@@ -76,14 +77,20 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             edit_file(path, &script)?;
         }
         ["render", path, out, rest @ ..] => {
-            let grid = rest.last() == Some(&"grid");
-            let area = rect(&rest[..rest.len() - usize::from(grid)])?;
-            picture::level(&load(path)?, area, grid, out)?;
+            let mut rest = rest.to_vec();
+            let mut said = |word: &str| {
+                let before = rest.len();
+                rest.retain(|w| *w != word);
+                rest.len() != before
+            };
+            let how = picture::How { grid: said("grid"), bright: said("bright") };
+            picture::level(&load(path)?, rect(&rest)?, how, out)?;
             println!("wrote {out}");
         }
         ["rooms"] => {
             let (books, links) = (stage::shelf(), stage::load_links()?);
             passages::describe(&books, &links).iter().for_each(|l| println!("{l}"));
+            passages::finds(&books).iter().for_each(|l| println!("{l}"));
             let faults = passages::faults(&books, &links);
             faults.iter().for_each(|f| println!("{f}"));
             if !faults.is_empty() {
@@ -109,8 +116,9 @@ pub fn run(args: &[&str]) -> Result<(), String> {
             println!("{HELP}{}\n", Cmd::HELP);
             println!("Tiles: {}", Tile::ALL.map(|t| format!("{} `{}`", t.name(), t.glyph())).join(", "));
             println!("Kinds: {}", Kind::ALL.map(Kind::name).join(", "));
-            println!("Countries: {}", Biome::ALL.map(Biome::name).join(", "));
-            println!("Powers: {}", Power::ALL.map(Power::name).join(", "));
+            println!("Backgrounds: {}", Biome::ALL.map(Biome::name).join(", "));
+            println!("Items: {}", Item::ALL.map(Item::name).join(", "));
+            println!("Ghosts: {}", Power::ALL.map(Power::name).join(", "));
             println!("Coordinates are tiles from the top left, starting at 0 0.");
         }
         _ => return Err(format!("cannot understand `loom {}`; try `loom help`", args.join(" "))),

@@ -1,10 +1,11 @@
 use art::{
     color::hex,
+    palette as pal,
     scene::{compose, Cast, View},
     soft, Art, Id, Image, Terrain,
 };
 use sim::{gas, Gas, Hero, Wisp};
-use world::{Kind, Level, TILE};
+use world::{Biome, Cmd, Kind, Level, Tile, TILE};
 
 fn write(path: &str, img: &Image) -> Result<(), String> {
     let fail = |e: &dyn std::fmt::Display| format!("{path}: {e}");
@@ -29,30 +30,69 @@ fn paint(art: &Art, lv: &Level, [x, y, w, h]: [i32; 4], bright: bool) -> Image {
 pub fn overview(art: &Art, lv: &Level, wide: i32) -> Image {
     let (w, h) = ((lv.w * TILE).min(8192), (lv.h * TILE).min(3072));
     let full = paint(art, lv, [0, (lv.h * TILE - h).max(0), w, h], true);
-    let k = (w / wide).max(1);
-    Image::from_fn(w / k, h / k, |x, y| {
-        let mut sum = [0u32; 3];
-        for i in 0..k * k {
-            let c = full.get(x * k + i % k, y * k + i / k);
-            (0..3).for_each(|j| sum[j] += c[j] as u32);
-        }
-        let [r, g, b] = sum.map(|s| (s / (k * k) as u32) as u8);
-        [r, g, b, 255]
-    })
+    full.shrunk((w / wide).max(1))
 }
 
-pub fn level(lv: &Level, area: Option<[i32; 4]>, grid: bool, out: &str) -> Result<(), String> {
+/// What to add to a picture that the game would not show.
+#[derive(Clone, Copy, Default)]
+pub struct How {
+    pub grid: bool,
+    /// Dark places as if by day.
+    pub bright: bool,
+}
+
+pub fn level(lv: &Level, area: Option<[i32; 4]>, how: How, out: &str) -> Result<(), String> {
     let [x, y, w, h] = area.unwrap_or([0, 0, lv.w, lv.h]).map(|v| v.saturating_mul(TILE));
     if w > 8192 || h > 8192 {
         return Err("that is too large for one picture; give an area of at most 512 x 512 tiles".into());
     }
-    let mut img = paint(&Art::paint(), lv, [x, y, w, h], false);
-    if grid {
+    let mut img = paint(&Art::paint(), lv, [x, y, w, h], how.bright);
+    if how.grid {
         rule(&mut img, x / TILE, y / TILE);
     }
     // Small areas are enlarged so that details can be judged.
     let zoom = (1280 / w.max(1)).clamp(1, 4);
     write(out, &soft::zoom(&img, zoom))
+}
+
+/// What a kind of country looks like, on a scrap of level made for it.
+pub fn background(art: &Art, biome: Biome) -> Image {
+    let mut lv = Level::new("", 24, 16);
+    lv.biome = biome;
+    for line in ["fill ground 0 13 24 3", "fill ground 17 10 7 3"] {
+        Cmd::parse(line).and_then(|c| c.apply(&mut lv)).expect("the scrap is sound");
+    }
+    paint(art, &lv, [40, 0, 200, 240], true).shrunk(2)
+}
+
+/// A pixel for every tile, and one for whatever stands there.
+pub fn small(lv: &Level) -> Image {
+    let sky = match lv.biome {
+        Biome::Meadow => pal::SKY[5],
+        Biome::Swamp => pal::GLOOM[7],
+        Biome::Fjord => pal::NIGHT[4],
+    };
+    let mut img = Image::from_fn(lv.w, lv.h, |x, y| match lv.get(x, y) {
+        Tile::Air => sky,
+        Tile::Hollow => pal::EARTH[1],
+        Tile::Ground if !lv.solid(x, y - 1) => pal::GRASS[4],
+        Tile::Ground => pal::EARTH[2],
+        Tile::Plank => pal::BARK[4],
+        Tile::Thorn => pal::CLOAK[3],
+        Tile::Water => pal::FALLS[1],
+    });
+    for e in &lv.entities {
+        let c = match e.kind {
+            Kind::Spawn => pal::CLOAK[4],
+            Kind::Campfire | Kind::Item => pal::GOLD[2],
+            Kind::Grave => pal::WISP[2],
+            Kind::Well | Kind::Waterfall => pal::FALLS[5],
+            _ => continue,
+        };
+        img.put(e.x, e.y, c);
+        img.put(e.x, e.y - 1, c);
+    }
+    img
 }
 
 /// A moment worth painting: the first at which some marsh gas is burning.

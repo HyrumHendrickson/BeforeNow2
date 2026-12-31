@@ -46,6 +46,9 @@ impl Hero {
         }
         if self.coyote > 0.0 && inp.down {
             self.drop = DROP;
+        } else if self.swims() && self.deep {
+            // Under water a press is a stroke, and `swim` sees to it.
+            return;
         } else if self.coyote > 0.0 {
             self.spring(if self.wet { WET_JUMP } else { 1.0 });
         } else if self.grip.1 > 0.0 {
@@ -71,6 +74,40 @@ impl Hero {
         self.vy = vy;
         self.rising = false;
         self.settle();
+    }
+
+    /// Struck, and sent flying. For `secs`, or until they land, they go where
+    /// they were sent.
+    pub(crate) fn knock(&mut self, vx: f32, vy: f32, secs: f32) {
+        (self.vx, self.vy, self.reel, self.hurt) = (vx, vy, secs, 0.0);
+        (self.dashing, self.coyote, self.cling) = (0.0, 0.0, 0.0);
+        (self.grounded, self.rising) = (false, false);
+    }
+
+    /// Held by something, while their own time goes on.
+    pub(crate) fn carry(&mut self, inp: Input) {
+        self.clock += DT;
+        self.hurt += DT;
+        (self.held, self.dash_held) = (inp.jump, inp.dash);
+        (self.vx, self.vy, self.grounded, self.dashing, self.guard) = (0.0, 0.0, false, 0.0, false);
+    }
+
+    pub(super) fn swims(&self) -> bool {
+        self.wet && self.powers.has(Power::Swim)
+    }
+
+    /// Up and down at will. Left alone they drift to the surface and lie
+    /// there; reaching it with jump held, they leap clear.
+    pub(super) fn swim(&mut self, inp: Input) {
+        let want = match (inp.jump, inp.down, self.deep) {
+            (true, _, false) => return self.spring(WET_JUMP),
+            (true, _, true) => -SWIM_UP,
+            (_, true, _) => SWIM_DOWN,
+            (_, _, true) => -SWIM_DRIFT,
+            _ => SWIM_DRIFT,
+        };
+        let by = SWIM_ACCEL * DT;
+        self.vy += (want - self.vy).clamp(-by, by);
     }
 
     pub(super) fn spring(&mut self, share: f32) {

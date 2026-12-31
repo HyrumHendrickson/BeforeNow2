@@ -57,22 +57,38 @@ impl Image {
     pub fn stamp(&mut self, src: &Image, x: i32, y: i32) {
         for sy in 0..src.h {
             for sx in 0..src.w {
-                self.over(x + sx, y + sy, src.get(sx, sy));
+                let c = src.px[(sy * src.w + sx) as usize];
+                if c[3] > 0 {
+                    self.over(x + sx, y + sy, c);
+                }
             }
         }
     }
 
     /// Surrounds everything drawn so far with a one pixel line.
     pub fn outline(&mut self, c: Rgba) {
-        let src = self.clone();
-        let full = |x, y| src.get(x, y)[3] > 0;
-        for y in 0..self.h {
-            for x in 0..self.w {
-                if !full(x, y) && (full(x - 1, y) || full(x + 1, y) || full(x, y - 1) || full(x, y + 1)) {
-                    self.put(x, y, c);
-                }
+        let (w, h) = (self.w as usize, self.h as usize);
+        let full = |i: usize| self.px[i][3] > 0;
+        let beside = |i: usize| {
+            let (x, y) = (i % w, i / w);
+            (x > 0 && full(i - 1)) || (x + 1 < w && full(i + 1)) || (y > 0 && full(i - w)) || (y + 1 < h && full(i + w))
+        };
+        let edge: Vec<usize> = (0..self.px.len()).filter(|&i| !full(i) && beside(i)).collect();
+        edge.into_iter().for_each(|i| self.px[i] = c);
+    }
+
+    /// Made `k` times smaller, by averaging. For pictures of pictures, never
+    /// for sprites.
+    pub fn shrunk(&self, k: i32) -> Image {
+        Image::from_fn(self.w / k, self.h / k, |x, y| {
+            let mut sum = [0u32; 3];
+            for i in 0..k * k {
+                let c = self.get(x * k + i % k, y * k + i / k);
+                (0..3).for_each(|j| sum[j] += c[j] as u32);
             }
-        }
+            let [r, g, b] = sum.map(|s| (s / (k * k) as u32) as u8);
+            [r, g, b, 255]
+        })
     }
 
     pub fn bytes(&self) -> Vec<u8> {

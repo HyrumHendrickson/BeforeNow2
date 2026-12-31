@@ -38,7 +38,10 @@ An arrow means "is used by". Nothing points back.
 - **Passages live in one file,** `levels/world.links`, not in the levels. They go one way, from a well to a waterfall, so `loom rooms` checks that every room can be left again.
 - **One deed at a time.** Swinging, playing, sitting, stooping, taking a ghost in and travelling by water share one field and one clock in `Journey`. `art::hero` turns it into a pose.
 - **Hazards follow the hero's clock,** not the wall clock. Pausing stops them, and the same inputs always give the same run.
-- **Reachability is played, not calculated.** `sim::Reach` tries many jumps from every foothold with the real physics, so it stays right when `tune.rs` changes.
+- **Finds are unique in a journey.** `Journey::stands` says whether a thing on the map is still itself, has become a life because the hero has one already, or is gone. The scene and the rules both ask it, and nothing else needs to know.
+- **Every blow is told the same way.** `Foe` goes from `Wind` to `Strike` to `Spent`, whoever it is. The rules ask only where a blow lands, and the pictures only how far through it is, so neither knows the other. Where the troll's hand is comes from one function that both use.
+- **Harm has a place.** Whatever hurts gives the point it comes from, and the hero decides whether a shield is in the way.
+- **Reachability is played, not calculated.** `sim::Reach` tries many jumps from every foothold with the real physics, so it stays right when `tune.rs` changes. It remembers every way it found, which is how `loom check` spots pits with no way out.
 
 - **Light is one list.** Whatever shines adds itself to the scene's lights, and `scene/light.rs` turns them into one shade for the frame. It is worked out in memory and not on the graphics card, so the window and `loom render` still match.
 
@@ -49,8 +52,11 @@ An arrow means "is used by". Nothing points back.
 | A prop | `world/kinds.rs`; a painter in `art`; `art/sheet.rs` |
 | A light or a fire | call `shine` or `light` where it is drawn; dark countries need nothing more |
 | A dark country | `dark` in its `Theme` |
-| Something the hero does | a `Deed` in `sim/journey/deeds.rs`; its pose in `art/hero/deeds.rs` |
-| A tile | `world/kinds.rs`; `art/ground.rs` or `art/scene`; `sim/body.rs`; `loom/window/palette.rs` |
+| Something the hero does | a `Deed` in `sim/journey/deeds.rs`; its pose in `art/hero/deeds.rs`, or `art/hero/arms.rs` if the legs stay free |
+| An item | `world/item.rs`; a sign in `art/gear.rs`; `use_item` in `sim/journey/deeds.rs`; its words in `game/app/camp.rs` |
+| A creature | `world/kinds.rs`; a `Breed` in `sim/foe.rs` and a file beside it for how it chooses its blows; a sheet in `art`, drawn by `art/scene/foes.rs`; `loom/window/palette.rs` |
+| A ghost | `world/power.rs`; a robe and a form in `art/ghost.rs`; what it gives in `sim/hero/gifts.rs`; its words in `game/app/camp.rs` |
+| A tile | `world/kinds.rs`; `art/ground.rs`, `art/cave.rs` or `art/scene`; `sim/body.rs`; `loom/window/palette.rs` |
 | A biome | `world/kinds.rs`; `art/theme.rs`; a backdrop file and `art/scene/backdrop.rs` |
 | An editor feature | a `world::Cmd` first, then a key or button |
 

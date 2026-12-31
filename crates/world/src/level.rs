@@ -1,12 +1,39 @@
-use crate::{Biome, Kind, Power, Tile};
+use crate::{Biome, Item, Kind, Power, Tag, Tile};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Entity {
     pub kind: Kind,
     pub x: i32,
     pub y: i32,
-    /// The letter on a well or a waterfall. Nothing else has one.
-    pub letter: Option<char>,
+    pub tag: Tag,
+}
+
+impl Entity {
+    /// The letter on a well or a waterfall.
+    pub fn letter(&self) -> Option<char> {
+        if let Tag::Letter(c) = self.tag {
+            Some(c)
+        } else {
+            None
+        }
+    }
+
+    /// Who lies in this grave.
+    pub fn ghost(&self) -> Option<Power> {
+        if let Tag::Ghost(p) = self.tag {
+            Some(p)
+        } else {
+            None
+        }
+    }
+
+    pub fn item(&self) -> Option<Item> {
+        if let Tag::Item(i) = self.tag {
+            Some(i)
+        } else {
+            None
+        }
+    }
 }
 
 /// A grid of tiles plus the things standing on it. (0, 0) is top left.
@@ -14,8 +41,6 @@ pub struct Entity {
 pub struct Level {
     pub name: String,
     pub biome: Biome,
-    /// What the ghost in this level's grave has to give.
-    pub ghost: Option<Power>,
     pub w: i32,
     pub h: i32,
     tiles: Vec<Tile>,
@@ -30,7 +55,6 @@ impl Level {
         Level {
             name: name.into(),
             biome: Biome::Meadow,
-            ghost: None,
             w,
             h,
             tiles: vec![Tile::Air; (w * h) as usize],
@@ -72,6 +96,20 @@ impl Level {
         matches!(self.get(x, y), Tile::Ground | Tile::Plank)
     }
 
+    /// Whether there is earth behind this cell. Whatever lies in a cave, such
+    /// as water or a plank, has the cave's wall behind it.
+    pub fn walled(&self, x: i32, y: i32) -> bool {
+        let t = self.get(x, y);
+        if matches!(t, Tile::Air | Tile::Ground) {
+            return t == Tile::Ground;
+        }
+        let ends_in_cave = |dx: i32, dy: i32| {
+            let mut run = (1..=Level::MAX_SIDE).map(|n| self.get(x + dx * n, y + dy * n)).skip_while(|&n| n == t);
+            run.next() == Some(Tile::Hollow)
+        };
+        t == Tile::Hollow || ends_in_cave(0, -1) || ends_in_cave(-1, 0) || ends_in_cave(1, 0)
+    }
+
     /// The topmost row of the water that fills this cell, if any does.
     pub fn water_top(&self, x: i32, y: i32) -> Option<i32> {
         (self.get(x, y) == Tile::Water)
@@ -89,11 +127,33 @@ impl Level {
 
     /// The wells and waterfalls, with their letters.
     pub fn ways(&self) -> impl Iterator<Item = (char, &Entity)> {
-        self.entities.iter().filter_map(|e| Some((e.letter?, e)))
+        self.entities.iter().filter_map(|e| Some((e.letter()?, e)))
     }
 
     pub fn way(&self, letter: char) -> Option<&Entity> {
         self.ways().find(|w| w.0 == letter).map(|w| w.1)
+    }
+
+    /// What stands in a cell.
+    pub fn at(&self, x: i32, y: i32) -> Option<&Entity> {
+        self.entities.iter().find(|e| (e.x, e.y) == (x, y))
+    }
+
+    /// Adds rows and columns at each side, or takes them away if less than 0.
+    pub fn grow(&mut self, [left, top, right, bottom]: [i32; 4]) {
+        let mut next = Level::new(&self.name, self.w + left + right, self.h + top + bottom);
+        for y in 0..next.h {
+            for x in 0..next.w {
+                // What was already there runs on to the new edge.
+                let (ox, oy) = (x - left, y - top);
+                let t = if oy < 0 { Tile::Air } else { self.get_clamped(ox, oy) };
+                next.set(x, y, t);
+            }
+        }
+        next.biome = self.biome;
+        let moved = self.entities.iter().map(|e| Entity { x: e.x + left, y: e.y + top, ..*e });
+        next.entities = moved.filter(|e| next.contains(e.x, e.y)).collect();
+        *self = next;
     }
 
     pub fn resize(&mut self, w: i32, h: i32) {
@@ -104,7 +164,6 @@ impl Level {
             }
         }
         next.biome = self.biome;
-        next.ghost = self.ghost;
         next.entities = self.entities.iter().copied().filter(|e| next.contains(e.x, e.y)).collect();
         *self = next;
     }

@@ -1,109 +1,143 @@
+//! Everything that can be laid or placed, sorted by what it is for.
+
 use super::{
-    editor::{Editor, Leave, Tool},
-    BAR, PANEL,
+    canvas::{picture_of, portrait},
+    editor::{Editor, Tool},
+    gui::{heading, label, wide, Look},
+    BAR, LEFT, TOP,
 };
-use art::{palette as pal, Id};
+use art::palette as pal;
 use macroquad::prelude::*;
 use stage::color;
-use world::{Kind, Tile};
+use world::{Item, Kind, Power, Tag, Tile};
 
-const CELL: f32 = 76.0;
+const ACROSS: usize = 3;
+/// What can be placed, and what to say of it.
+type Entry = (Kind, Tag, String);
+const PLACES: [(Kind, &str); 4] = [
+    (Kind::Spawn, "where a level starts when it is played alone"),
+    (Kind::Campfire, "rest, mend, change what is carried. one in each room"),
+    (Kind::Well, "the way out: jumped into, it leads to a waterfall elsewhere"),
+    (Kind::Waterfall, "the way in: where a well comes out"),
+];
+const ALIVE: [(Kind, &str); 4] = [
+    (Kind::Scarecrow, "comes closer whenever the hero looks away, and strikes"),
+    (Kind::Troll, "stone, until the pipes are played to him. give him 25 level tiles, 9 high"),
+    (Kind::Wisp, "a light that floats, and flees the hero"),
+    (Kind::Vent, "marsh gas: it bubbles, then burns"),
+];
+const SCENERY: [Kind; 16] = [
+    Kind::Oak,
+    Kind::Birch,
+    Kind::Bush,
+    Kind::Mushroom,
+    Kind::Fence,
+    Kind::Lantern,
+    Kind::Runestone,
+    Kind::Cottage,
+    Kind::Cypress,
+    Kind::Reeds,
+    Kind::Log,
+    Kind::Hut,
+    Kind::Spruce,
+    Kind::Stavkirke,
+    Kind::Stabbur,
+    Kind::Longship,
+];
+const MORE: [Kind; 1] = [Kind::Cairn];
+const TILES: [(Tile, &str, &str); 6] = [
+    (Tile::Ground, "ground", "solid earth; grass grows on top by itself (1)"),
+    (Tile::Plank, "plank", "stand on it, jump up through it, drop down through it (2)"),
+    (Tile::Thorn, "thorn", "hurts, and sends the hero back to safe ground (3)"),
+    (Tile::Water, "water", "drowns whoever cannot swim, if it is more than one tile deep (4)"),
+    (Tile::Hollow, "hollow", "the inside of a cave: air, with earth behind it (6)"),
+    (Tile::Air, "erase", "takes tiles away; the right button does the same (5)"),
+];
+
 /// Buttons shrink so that every one fits, however short the window.
 fn high() -> f32 {
-    let rows = Tile::ALL.len().div_ceil(2) + Kind::ALL.len().div_ceil(2);
-    ((screen_height() - BAR - 184.0) / rows as f32).clamp(30.0, 58.0)
-}
-
-pub fn show(ed: &mut Editor) {
-    draw_rectangle(0.0, 0.0, PANEL, screen_height(), color(pal::DEEP));
-    draw_rectangle(PANEL - 1.0, 0.0, 1.0, screen_height(), color(pal::BARK[2]));
-    let mut y = heading("tiles", 8.0);
-    let tiles = [Tile::Ground, Tile::Plank, Tile::Thorn, Tile::Water, Tile::Air];
-    for (i, t) in tiles.into_iter().enumerate() {
-        let r = slot(i, y);
-        button(ed, r, Tool::Tile(t), if t == Tile::Air { "erase" } else { t.name() });
-        swatch(t, r);
-    }
-    y = heading("things", y + 3.0 * high() + 4.0);
-    for (i, k) in Kind::ALL.into_iter().enumerate() {
-        let r = slot(i, y);
-        button(ed, r, Tool::Thing(k), k.name());
-        thumbnail(ed, k, r);
-    }
-    let playing = ed.play.is_some();
-    let y = screen_height() - BAR - 118.0;
-    let country = format!("{} (B)", ed.lv.biome.name());
-    let ghost = format!("{} (T)", ed.lv.ghost.map_or("no ghost", |p| p.name()));
-    let mut four = [&country, &ghost, "map (M)", "levels"].into_iter().enumerate();
-    let place = |i: usize| Rect::new(10.0 + (i % 2) as f32 * 80.0, y + (i / 2) as f32 * 38.0, 76.0, 32.0);
-    let hit = four.by_ref().filter(|&(i, text)| action(text, place(i), pal::EARTH[2])).map(|(i, _)| i).last();
-    match hit {
-        Some(0) if !playing => ed.next_biome(),
-        Some(1) if !playing => ed.next_ghost(),
-        Some(2) => ed.leave = Some(Leave::Map),
-        Some(3) => ed.leave = Some(Leave::List),
-        _ => {}
-    }
-    let (text, tint) = if playing { ("stop (P)", pal::CLOAK[3]) } else { ("play (P)", pal::GRASS[2]) };
-    if action(text, Rect::new(10.0, y + 76.0, PANEL - 20.0, 34.0), tint) {
-        ed.toggle_play();
-    }
-}
-
-/// A button that does something. Returns whether it was clicked.
-fn action(text: &str, r: Rect, tint: [u8; 4]) -> bool {
-    let over = r.contains(mouse_position().into());
-    draw_rectangle(r.x, r.y, r.w, r.h, color(tint));
-    if over {
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, color(pal::GOLD[1]));
-    }
-    let size = if r.w > 100.0 { 20.0 } else { 15.0 };
-    centred(text, r.x + r.w / 2.0, r.y + r.h / 2.0 + 5.0, size, color(pal::LIGHT));
-    over && is_mouse_button_pressed(MouseButton::Left)
+    let groups =
+        [TILES.len(), PLACES.len(), ALIVE.len(), Item::ALL.len(), Power::ALL.len(), SCENERY.len() + MORE.len()];
+    let rows: usize = groups.iter().map(|n| n.div_ceil(ACROSS)).sum();
+    ((screen_height() - TOP - BAR - 22.0 * groups.len() as f32 - 6.0) / rows as f32).clamp(26.0, 62.0)
 }
 
 fn slot(i: usize, y: f32) -> Rect {
-    Rect::new(10.0 + (i % 2) as f32 * (CELL + 4.0), y + (i / 2) as f32 * high(), CELL, high() - 4.0)
+    let w = (LEFT - 14.0) / ACROSS as f32;
+    Rect::new(8.0 + (i % ACROSS) as f32 * w, y + (i / ACROSS) as f32 * high(), w - 3.0, high() - 3.0)
 }
 
-fn heading(text: &str, y: f32) -> f32 {
-    draw_text(text, 12.0, y + 14.0, 18.0, color(pal::GOLD[1]));
-    y + 22.0
-}
-
-fn centred(text: &str, x: f32, y: f32, size: f32, c: Color) {
-    let w = measure_text(text, None, size as u16, 1.0).width;
-    draw_text(text, x - w / 2.0, y, size, c);
-}
-
-fn button(ed: &mut Editor, r: Rect, tool: Tool, name: &str) {
-    let (on, over) = (ed.tool == tool, r.contains(mouse_position().into()));
-    draw_rectangle(
-        r.x,
-        r.y,
-        r.w,
-        r.h,
-        color(if on {
-            pal::EARTH[2]
-        } else if over {
-            pal::EARTH[1]
-        } else {
-            pal::EARTH[0]
-        }),
-    );
-    if on {
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, color(pal::GOLD[1]));
+pub fn show(ed: &mut Editor) {
+    draw_rectangle(0.0, TOP, LEFT, screen_height() - TOP, color(pal::DEEP));
+    draw_rectangle(LEFT - 1.0, TOP, 1.0, screen_height(), color(pal::BARK[2]));
+    let mut y = heading("tiles", 9.0, TOP + 3.0);
+    let laying = matches!(ed.tool, Tool::Brush | Tool::Box | Tool::Flood);
+    for (i, (tile, name, tip)) in TILES.into_iter().enumerate() {
+        let r = slot(i, y);
+        if ed.gui.plate(r, Look::on(laying && ed.tile == tile), tip) && ed.play.is_none() {
+            ed.hold_tile(tile);
+        }
+        swatch(tile, r);
+        named(r, name);
     }
-    centred(name, r.x + r.w / 2.0, r.y + r.h - 5.0, 15.0, color(if on { pal::LIGHT } else { pal::ROCK[4] }));
-    if over && is_mouse_button_pressed(MouseButton::Left) && ed.play.is_none() {
-        ed.tool = tool;
+    y += TILES.len().div_ceil(ACROSS) as f32 * high() + 3.0;
+    let plain = |(k, tip): (Kind, &str)| (k, Tag::None, tip.to_string());
+    let (places, alive) = (PLACES.map(plain), ALIVE.map(plain));
+    let once = "once it is found, every other one like it becomes a life";
+    let items = Item::ALL.map(|i| (Kind::Item, Tag::Item(i), format!("the {}, to be found. {once}", i.name())));
+    let ghosts = Power::ALL.map(|p| {
+        let tip =
+            format!("a grave whose ghost gives: {}. once it is taken in, its other graves become lives", p.name());
+        (Kind::Grave, Tag::Ghost(p), tip)
+    });
+    let scenery = SCENERY.into_iter().chain(MORE).map(|k| (k, Tag::None, String::new()));
+    let groups: [(&str, Vec<Entry>); 5] = [
+        ("places", places.into()),
+        ("what stirs", alive.into()),
+        ("items", items.into()),
+        ("ghosts", ghosts.into()),
+        ("scenery", scenery.collect()),
+    ];
+    for (title, things) in groups {
+        y = heading(title, 9.0, y);
+        let rows = things.len().div_ceil(ACROSS);
+        for (i, (kind, tag, tip)) in things.into_iter().enumerate() {
+            entry(ed, slot(i, y), kind, tag, &tip);
+        }
+        y += rows as f32 * high() + 3.0;
     }
+}
+
+fn entry(ed: &mut Editor, r: Rect, kind: Kind, tag: Tag, tip: &str) {
+    let on = ed.tool == Tool::Thing && ed.thing == (kind, tag);
+    if ed.gui.plate(r, Look::on(on), tip) && ed.play.is_none() {
+        (ed.thing, ed.tool) = ((kind, tag), Tool::Thing);
+    }
+    thumbnail(ed, kind, tag, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 17.0));
+    let name = if tag == Tag::None { kind.name().to_string() } else { tag.to_string() };
+    named(r, &name);
+}
+
+fn named(r: Rect, name: &str) {
+    let size = if wide(name, 14.0) > r.w - 2.0 { 12.0 } else { 14.0 };
+    label(name, r.x + (r.w - wide(name, size)) / 2.0, r.y + r.h - 4.0, size, pal::ROCK[4]);
+}
+
+/// A thing's picture, as large as fits without growing. Graves show who lies
+/// in them.
+pub fn thumbnail(ed: &Editor, kind: Kind, tag: Tag, r: Rect) {
+    let (id, src) = if let Tag::Ghost(p) = tag { portrait(p) } else { picture_of(ed, kind, tag) };
+    let fit = (r.w / src.w).min(r.h / src.h).min(1.0);
+    let params =
+        DrawTextureParams { source: Some(src), dest_size: Some(vec2(src.w, src.h) * fit), ..Default::default() };
+    let (x, y) = (r.x + (r.w - src.w * fit) / 2.0, r.y + (r.h - src.h * fit) / 2.0);
+    draw_texture_ex(ed.screen.texture(id), x, y, WHITE, params);
 }
 
 fn swatch(t: Tile, r: Rect) {
     // Drawn in a box 36 by 28, squeezed when buttons are short.
     let k = ((r.h - 20.0) / 30.0).min(1.0);
-    let (x, y) = (r.x + r.w / 2.0 - 18.0, r.y + 5.0);
+    let (x, y) = (r.x + r.w / 2.0 - 18.0, r.y + 4.0);
     let block = |dy: f32, h: f32, c| draw_rectangle(x, y + dy * k, 36.0, h * k, color(c));
     match t {
         Tile::Ground => {
@@ -127,26 +161,17 @@ fn swatch(t: Tile, r: Rect) {
             }
         }
         Tile::Water => {
-            block(6.0, 22.0, pal::MURK[2]);
-            block(6.0, 8.0, pal::MURK[3]);
-            block(6.0, 2.0, pal::MURK[5]);
+            block(6.0, 22.0, pal::FALLS[0]);
+            block(6.0, 8.0, pal::FALLS[1]);
+            block(6.0, 2.0, pal::FALLS[4]);
+        }
+        Tile::Hollow => {
+            block(0.0, 28.0, pal::EARTH[3]);
+            block(6.0, 22.0, pal::DEEP);
         }
         Tile::Air => {
             draw_line(x + 8.0, y + 4.0 * k, x + 28.0, y + 24.0 * k, 4.0, color(pal::CLOAK[3]));
             draw_line(x + 28.0, y + 4.0 * k, x + 8.0, y + 24.0 * k, 4.0, color(pal::CLOAK[3]));
         }
     }
-}
-
-fn thumbnail(ed: &Editor, k: Kind, r: Rect) {
-    let tex = ed.screen.texture(Id::of(k).unwrap_or(Id::Hero));
-    let frame = Id::of(k).unwrap_or(Id::Hero).frame().map(|(w, h)| (w as f32, h as f32));
-    let (w, h) = frame.unwrap_or((tex.width(), tex.height()));
-    let fit = ((r.w - 8.0) / w).min((r.h - 20.0) / h).min(1.0);
-    let params = DrawTextureParams {
-        source: Some(Rect::new(0.0, 0.0, w, h)),
-        dest_size: Some(vec2(w * fit, h * fit)),
-        ..Default::default()
-    };
-    draw_texture_ex(tex, r.x + (r.w - w * fit) / 2.0, r.y + 4.0 + (r.h - 20.0 - h * fit) / 2.0, WHITE, params);
 }

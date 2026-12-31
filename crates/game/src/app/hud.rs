@@ -1,14 +1,11 @@
 //! What is written over the game while it is played.
 
 use super::App;
-use art::{palette as pal, Id, ICON};
+use art::{palette as pal, Id, HEART, ICON};
 use macroquad::prelude::*;
-use sim::{
-    tune::{HEARTS, SIT_DOWN},
-    Deed, Item, Near,
-};
+use sim::{tune::SIT_DOWN, Deed, Near};
 use stage::Ui;
-use world::{Kind, Power, TILE};
+use world::Item;
 
 impl App {
     /// One sign from the sheet, enlarged `scale` times.
@@ -23,47 +20,76 @@ impl App {
         draw_texture_ex(self.screen.texture(Id::Icons), x.round(), y.round(), tint, params);
     }
 
-    /// Hearts, what is in hand, and the powers taken in.
+    /// Hearts, and what is in each hand.
     pub(super) fn hud(&self) {
         let (u, j) = (Ui::unit(), &self.room.play.journey);
-        for i in 0..HEARTS {
+        // Ten to a row, for those who have found many.
+        const ROW: i32 = 10;
+        let down = ((j.life - 1) / ROW) as f32 * 18.0;
+        for i in 0..j.life {
             let whole = i < j.hearts;
             // The heart just lost shakes.
             let shake = if i == j.hearts && j.hero.hurt < 0.4 { (j.hero.hurt * 60.0).sin() * 2.0 * u } else { 0.0 };
-            self.icon(if whole { 3 } else { 4 }, (6.0 + i as f32 * 20.0) * u + shake, 5.0 * u, u, 1.0);
+            self.icon(
+                if whole { HEART } else { HEART + 1 },
+                (6.0 + (i % ROW) as f32 * 20.0) * u + shake,
+                (5.0 + (i / ROW) as f32 * 18.0) * u,
+                u,
+                1.0,
+            );
         }
-        let dim = if j.held == Item::Candle && !j.flame { 0.5 } else { 1.0 };
-        self.icon(j.held as usize, 6.0 * u, 31.0 * u, u, dim);
-        for (n, p) in Power::ALL.into_iter().filter(|&p| j.hero.powers.has(p)).enumerate() {
-            self.icon(5 + p as usize, (34.0 + n as f32 * 22.0) * u, 31.0 * u, u, 1.0);
+        for (hand, item) in j.held.iter().take(j.hands()).enumerate() {
+            let x = (6.0 + hand as f32 * 30.0) * u;
+            // An empty hand is still a hand.
+            draw_rectangle(x - u, (30.0 + down) * u, 26.0 * u, 26.0 * u, stage::color(art::color::fade(pal::DEEP, 90)));
+            if let Some(item) = *item {
+                let away = item == Item::Boomerang && j.boomerang.is_some();
+                let dim = if away || (item == Item::Candle && !j.flame) { 0.5 } else { 1.0 };
+                self.icon(item as usize, x, (31.0 + down) * u, u, dim);
+            }
+            if j.hands() > 1 {
+                self.ui.text(["X", "V"][hand], x + 17.0 * u, (57.0 + down) * u, 13.0 * u, pal::LIGHT);
+            }
         }
+    }
+
+    /// How much is left in whatever great thing is being fought.
+    pub(super) fn rival(&self) {
+        let Some(f) = self.room.play.journey.rival() else { return };
+        let u = Ui::unit();
+        let (w, x, y) = (220.0 * u, screen_width() / 2.0, screen_height() - 22.0 * u);
+        let bar = |wide: f32, c| draw_rectangle((x - w / 2.0).round(), y, wide, 6.0 * u, stage::color(c));
+        draw_rectangle((x - w / 2.0).round() - u, y - u, w + 2.0 * u, 8.0 * u, stage::color(pal::DEEP));
+        bar(w, pal::GNEISS[1]);
+        bar(w * f.whole(), pal::FLAME[2]);
+        self.ui.centred("the troll", x, y - 5.0 * u, 16.0 * u, pal::LIGHT);
     }
 
     /// What E, or the pipes, would do here.
     pub(super) fn prompt(&self) {
         let (lv, j) = (&self.room.lv, &self.room.play.journey);
         let key = if self.pad.seen() { "talk" } else { "E" };
-        let at_grave = lv.find(Kind::Grave).is_some_and(|(x, y)| {
-            let (dx, dy) = (j.hero.x - (x * TILE + 8) as f32, j.hero.y - ((y + 1) * TILE) as f32);
-            dx.abs() < 60.0 && dy.abs() < 40.0
-        });
         if j.doing(Deed::Sit).is_some_and(|t| t > SIT_DOWN) {
             return self.ribbon(&format!("{key}: open your pack. Move to get up."), screen_height() * 0.74);
         }
         if j.deed.is_some_and(|d| d.0 != Deed::Swing) {
             return;
         }
-        let sleeping = at_grave && j.ghost.is_none() && j.taken.is_none() && !j.freed.contains(&j.room);
+        let sleeping = j.ghost.is_none() && j.taken.is_none() && j.sleeper(lv, 60.0).is_some();
+        let pipes = j.held.iter().position(|&h| h == Some(Item::Pipes));
+        let stone = j.dreamer(70.0).is_some();
         let text = match j.near(lv) {
             Some(Near::Ghost) => format!("{key}: speak with the ghost"),
             Some(Near::Fire) => format!("{key}: sit by the fire"),
             Some(Near::Flame) => format!("{key}: light the candle"),
             Some(Near::Kindling) => format!("{key}: light the fire"),
             Some(Near::Ashes) => "Cold ashes. A lit candle would wake them.".into(),
-            None if sleeping && j.held == Item::Pipes => {
-                format!("{}: play the pipes", if self.pad.seen() { "use" } else { "X" })
+            None if (sleeping || stone) && pipes.is_some() => {
+                let keys = if self.pad.seen() { ["use", "use 2"] } else { ["X", "V"] };
+                format!("{}: play the pipes", keys[pipes.unwrap_or(0)])
             }
             None if sleeping => "An old grave. Someone sleeps here who once loved music.".into(),
+            None if stone => "He sat down here one night, and the sun came up. They say his kind love music.".into(),
             None => return,
         };
         self.ribbon(&text, screen_height() * 0.74);

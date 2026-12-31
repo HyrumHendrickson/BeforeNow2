@@ -1,5 +1,5 @@
 use crate::{body, gas, tune::*};
-use world::{Level, Powers, TILE};
+use world::{Level, Power, Powers, TILE};
 
 /// What the player is holding down this step.
 #[derive(Clone, Copy, Default, Debug)]
@@ -8,11 +8,14 @@ pub struct Input {
     pub axis: f32,
     pub jump: bool,
     pub down: bool,
-    /// Use whatever is in hand.
+    /// Use whatever is in hand, or in the other one.
     pub act: bool,
+    pub act2: bool,
     /// Speak, light, rest: whatever is close by.
     pub talk: bool,
     pub dash: bool,
+    /// A shield is held up. Decided by the journey, never by a key.
+    pub guard: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +45,12 @@ pub struct Hero {
     /// Seconds since the second jump, and since last being hurt.
     pub leapt: f32,
     pub hurt: f32,
+    /// Behind a raised shield, and seconds since it last stopped something.
+    pub guard: bool,
+    pub parried: f32,
+    /// The chest is under water, and seconds spent drowning in it.
+    pub deep: bool,
+    pub drowning: f32,
     safe: (f32, f32),
     held: bool,
     rising: bool,
@@ -55,6 +64,8 @@ pub struct Hero {
     /// The last wall touched, and how long it can still be sprung from.
     grip: (f32, f32),
     lock: f32,
+    /// Seconds left of being thrown about by a blow.
+    reel: f32,
 }
 
 fn approach(v: f32, to: f32, by: f32) -> f32 {
@@ -87,6 +98,10 @@ impl Hero {
             cling: 0.0,
             leapt: 9.0,
             hurt: 9.0,
+            guard: false,
+            parried: 9.0,
+            deep: false,
+            drowning: 0.0,
             safe: (x, y),
             held: false,
             rising: false,
@@ -98,6 +113,7 @@ impl Hero {
             fresh: (true, true),
             grip: (0.0, 0.0),
             lock: 0.0,
+            reel: 0.0,
         }
     }
 
@@ -110,6 +126,9 @@ impl Hero {
     pub fn step(&mut self, lv: &Level, inp: Input) {
         self.clock += DT;
         self.soak(lv);
+        self.guard = inp.guard && !self.wet && self.dashing <= 0.0;
+        // Nobody who cannot swim gets anywhere by struggling.
+        let inp = if self.drowning > 0.0 { Input { axis: inp.axis * 0.3, ..Input::default() } } else { inp };
         self.tick_timers(inp);
         self.start_dash(inp);
         if self.dashing > 0.0 {
@@ -117,13 +136,21 @@ impl Hero {
         } else {
             self.run(inp.axis);
             self.jump(inp);
-            self.fall(inp.jump);
+            if self.swims() {
+                self.swim(inp);
+            } else {
+                self.fall(inp.jump);
+            }
             self.hold_wall(lv, inp.axis);
         }
         self.travel(lv);
         (self.held, self.dash_held) = (inp.jump, inp.dash);
-        let hurt = body::pricked(lv, self.x, self.y) || gas::burnt(lv, self.x, self.y, self.clock);
-        if hurt || self.y > (lv.h * TILE + 48) as f32 {
+        let harms = body::thorns(lv, self.x, self.y).into_iter().chain(gas::fires(lv, self.x, self.y, self.clock));
+        let (stopped, hurt): (Vec<_>, Vec<_>) = harms.partition(|&from| self.stops(from));
+        if !stopped.is_empty() {
+            self.parried = 0.0;
+        }
+        if !hurt.is_empty() || self.drowning > DROWN || self.y > (lv.h * TILE + 48) as f32 {
             self.retreat();
         }
     }
@@ -132,17 +159,27 @@ impl Hero {
         let wet = body::wet(lv, self.x, self.y);
         self.splash = if wet != self.wet { 0.0 } else { self.splash + DT };
         self.wet = wet;
+        self.deep = wet && body::deep(lv, self.x, self.y);
+        let sinking = self.deep && !self.powers.has(Power::Swim);
+        self.drowning = if sinking { self.drowning + DT } else { 0.0 };
+    }
+
+    /// A raised shield stops whatever comes from ahead, level with the body.
+    pub(crate) fn stops(&self, (x, y): (f32, f32)) -> bool {
+        self.guard && (x - self.x) * self.facing > 0.0 && (self.y - HEIGHT - 8.0..self.y).contains(&y)
     }
 
     fn tick_timers(&mut self, inp: Input) {
-        self.coyote = if self.grounded || self.wet { COYOTE } else { self.coyote - DT };
+        self.coyote = if self.grounded || (self.wet && self.drowning == 0.0) { COYOTE } else { self.coyote - DT };
         self.buffer = if inp.jump && !self.held { BUFFER } else { self.buffer - DT };
         self.drop -= DT;
         self.landed += DT;
         self.leapt += DT;
         self.hurt += DT;
+        self.parried += DT;
         self.dash_rest -= DT;
         self.lock -= DT;
+        self.reel = if self.grounded { 0.0 } else { self.reel - DT };
         self.grip.1 -= DT;
         if self.grounded || self.wet {
             self.fresh = (true, true);
@@ -150,8 +187,11 @@ impl Hero {
     }
 
     fn run(&mut self, axis: f32) {
+        if self.reel > 0.0 {
+            return;
+        }
         let axis = if self.lock > 0.0 { self.facing } else { axis };
-        let want = axis.clamp(-1.0, 1.0) * RUN * if self.wet { WET_RUN } else { 1.0 };
+        let want = axis.clamp(-1.0, 1.0) * RUN * self.pace();
         let braking = want == 0.0 || want * self.vx < 0.0;
         let rate = match (self.grounded, braking) {
             (true, true) => BRAKE,
@@ -160,8 +200,19 @@ impl Hero {
             (false, false) => AIR_ACCEL,
         };
         self.vx = approach(self.vx, want, rate * DT);
-        if axis != 0.0 {
+        // Behind a shield they keep facing the danger, even backing away.
+        if axis != 0.0 && !self.guard {
             self.facing = axis.signum();
+        }
+    }
+
+    /// How fast they run here, as a share of their best.
+    fn pace(&self) -> f32 {
+        match (self.wet, self.swims(), self.guard) {
+            (true, true, _) => SWIM_RUN,
+            (true, false, _) => WET_RUN,
+            (_, _, true) => GUARD_RUN,
+            _ => 1.0,
         }
     }
 

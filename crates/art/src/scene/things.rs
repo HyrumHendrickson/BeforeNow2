@@ -1,12 +1,14 @@
 //! Whatever has been placed in the level, and the smoke and light it gives.
 
 use super::{Scene, Tex};
+use crate::gear::{HEART, ICON};
 use crate::noise::{hash, rnd, smooth, FAR};
 use crate::props::MOTE;
 use crate::waterfall::{FALL_FRAMES, FALL_H, FALL_W};
 use crate::Id;
+use sim::Stands;
 use std::f32::consts::PI;
-use world::{Kind, TILE};
+use world::{Entity, Kind, TILE};
 
 impl Scene<'_> {
     pub(super) fn things(&mut self) {
@@ -15,9 +17,13 @@ impl Scene<'_> {
         for tall in [true, false] {
             for e in &lv.entities {
                 let Some(id) = Id::of(e.kind) else { continue };
+                let up = self.cast.journey.is_some_and(|j| j.astir(e));
+                if up || self.stands(e) != Stands::Itself {
+                    continue;
+                }
                 let img = self.art.get(id);
                 let (w, h) = id.frame().unwrap_or((img.w, img.h));
-                if (h > 100) != tall || matches!(e.kind, Kind::Wisp | Kind::Vent) {
+                if (h > 100) != tall || matches!(e.kind, Kind::Wisp | Kind::Vent | Kind::Item) {
                     continue;
                 }
                 let (cx, foot) = (e.x * TILE + TILE / 2, (e.y + 1) * TILE);
@@ -32,7 +38,7 @@ impl Scene<'_> {
                 };
                 self.put(Tex::Art(id), [form * w, 0, w, h], cx - w / 2, foot - h + 2, flip, 255);
                 match e.kind {
-                    Kind::Well if e.letter.is_some_and(|c| self.cast.open.contains(&c)) => self.well_light(cx, foot),
+                    Kind::Well if e.letter().is_some_and(|c| self.cast.open.contains(&c)) => self.well_light(cx, foot),
                     Kind::Waterfall => self.cascade(cx, foot),
                     Kind::Lantern => self.lamp(cx + 6, foot - 37, e.x),
                     Kind::Cottage => self.smoke(cx + 38, foot - 140),
@@ -57,6 +63,39 @@ impl Scene<'_> {
     fn lamp(&mut self, x: i32, y: i32, seed: i32) {
         let flicker = 215.0 + 40.0 * smooth(self.view.time * 5.0, seed as f32, FAR, 2);
         self.shine(Id::Glow, x, y, flicker as u8, 105.0);
+    }
+
+    /// What is there for this player. Without one, everything is.
+    fn stands(&self, e: &Entity) -> Stands {
+        self.cast.journey.map_or(Stands::Itself, |j| j.stands(e))
+    }
+
+    /// Finds hang in the air, turning up a little light of their own.
+    pub(super) fn finds(&mut self) {
+        let lv = self.lv;
+        for e in &lv.entities {
+            let sign = match self.stands(e) {
+                Stands::Itself => e.item().map(|i| i as usize),
+                Stands::Life => Some(HEART),
+                Stands::Nothing => None,
+            };
+            let Some(sign) = sign else { continue };
+            let bob = (self.view.time * 2.2 + e.x as f32).sin() * 2.0;
+            let (x, y) = (e.x * TILE + TILE / 2, (e.y + 1) * TILE - 14 + bob.round() as i32);
+            self.shine(Id::Glow, x, y, 165, 74.0);
+            self.sign(sign, x, y, 255);
+            for i in 0..5 {
+                let t = (self.view.time * 0.35 + rnd(i, e.x, 46)).fract();
+                let sx = x as f32 + (rnd(i, e.x, 47) - 0.5) * 30.0;
+                self.mote(1, sx, y as f32 + 12.0 - t * 30.0, false, 255.0 * (t * PI).sin());
+            }
+        }
+    }
+
+    /// One sign from the sheet, around a point.
+    pub(super) fn sign(&mut self, which: usize, x: i32, y: i32, alpha: u8) {
+        let src = [which as i32 * ICON, 0, ICON, ICON];
+        self.put(Tex::Art(Id::Icons), src, x - ICON / 2, y - ICON / 2, false, alpha);
     }
 
     fn cascade(&mut self, x: i32, foot: i32) {

@@ -1,15 +1,18 @@
-//! Poses for everything done standing or sitting in one place: resting by a
-//! fire, stooping to it, playing the pipes, and taking a ghost in.
+//! Poses for everything done in one place: resting by a fire, stooping to it,
+//! playing the pipes, holding up a find, taking a ghost in. And for water,
+//! where the whole body is busy keeping afloat.
 
 use super::{body, Pose, FEET, SIZE, STAND};
 use crate::image::Image;
 use crate::noise::lerp;
-use sim::{tune::*, Deed};
+use sim::{tune::*, Deed, Hero};
 use std::f32::consts::{PI, TAU};
+use world::Power;
 
 /// Moments in each row.
 const LONG: i32 = 8;
-const ROWS: [fn(f32) -> Pose; 5] = [sitting_down, sitting, stooping, playing, welcoming];
+const ROWS: [fn(f32) -> Pose; 9] =
+    [sitting_down, sitting, stooping, playing, welcoming, showing, swimming, treading, drowning];
 
 /// Which row and moment show a deed `t` seconds in, if this is where it is.
 pub fn cell(deed: Deed, t: f32) -> Option<(i32, i32)> {
@@ -25,8 +28,23 @@ pub fn cell(deed: Deed, t: f32) -> Option<(i32, i32)> {
         Deed::Take if t < 0.24 => ((t / 0.12) as i32, 4),
         Deed::Take if t < TAKE => (2 + (t * 9.0) as i32 % 4, 4),
         Deed::Take => (if t < TAKE + 0.28 { 6 } else { 7 }, 4),
-        Deed::Swing | Deed::Sink(_) | Deed::Climb(_) | Deed::Pour(_) => return None,
+        Deed::Show => (round(5.0).min((t / 0.07) as i32), 5),
+        // Kicking, and getting nowhere.
+        Deed::Gripped => (round(15.0), 8),
+        Deed::Swing | Deed::Throw | Deed::Sink(_) | Deed::Climb(_) | Deed::Pour(_) => return None,
     })
+}
+
+/// Which row and moment show a hero in water, unless they are only wading.
+pub fn afloat(h: &Hero, time: f32) -> Option<(i32, i32)> {
+    let round = |rate: f32| (time * rate) as i32 % LONG;
+    if h.drowning > 0.0 {
+        return Some((round(15.0), 8));
+    }
+    if !h.wet || (h.grounded && !h.deep) || !h.powers.has(Power::Swim) {
+        return None;
+    }
+    Some(if h.vx.abs() > 30.0 || h.vy.abs() > 70.0 { (round(12.0), 6) } else { (round(6.0), 7) })
 }
 
 /// How far a moment carries what is in the hands, across and down.
@@ -102,6 +120,67 @@ fn playing(t: f32) -> Pose {
         feet: [(-3.5, 0.0), (4.5, if dip > 0.3 { -1.0 } else { 0.0 })],
         open: t < 0.6,
         hands: [None; 2],
+    }
+}
+
+/// One arm straight up, with the find in the hand above it.
+fn showing(t: f32) -> Pose {
+    let (k, sway) = ((t * 5.0).min(1.0), (t * TAU).sin());
+    Pose {
+        lean: -1.5 * k,
+        drop: 1.0 - 2.0 * k,
+        trail: 1.5 + sway * 0.8,
+        lift: 1.0 * k,
+        feet: [(-4.0, 0.0), (4.0, 0.0)],
+        open: true,
+        hands: [None, Some((8.0, lerp(-18.0, -40.0, k)))],
+    }
+}
+
+/// Stretched out, with long strokes and a kick to follow each.
+fn swimming(t: f32) -> Pose {
+    let a = t * TAU;
+    let kick = |a: f32| (-12.0 + a.cos() * 2.0, -9.0 + a.sin() * 4.0);
+    let reach = |a: f32| Some((9.0 + a.cos() * 10.0, -19.0 + a.sin() * 8.0));
+    Pose {
+        lean: 9.0,
+        drop: 3.0 + (a * 2.0).sin() * 0.8,
+        trail: 9.0 + a.sin(),
+        lift: 9.0 + a.cos() * 1.5,
+        feet: [kick(a * 2.0), kick(a * 2.0 + PI)],
+        open: true,
+        hands: [reach(a + PI), reach(a)],
+    }
+}
+
+/// Upright and in no hurry, hands sculling out to the sides.
+fn treading(t: f32) -> Pose {
+    let a = t * TAU;
+    Pose {
+        lean: 0.5,
+        drop: 0.5 + a.sin(),
+        trail: 2.0 + a.cos(),
+        lift: 4.0 + a.sin() * 1.5,
+        feet: [(-4.0 + a.cos() * 2.0, -3.0), (4.0 - a.cos() * 2.0, -2.0)],
+        open: true,
+        hands: [Some((14.0 + a.cos() * 2.5, -19.0)), Some((-13.0 - a.cos() * 2.5, -18.0))],
+    }
+}
+
+/// Reaching for the surface with everything they have.
+fn drowning(t: f32) -> Pose {
+    let a = t * TAU;
+    Pose {
+        lean: a.sin() * 2.5,
+        drop: 1.0 + a.cos(),
+        trail: a.cos() * 3.0,
+        lift: 8.0,
+        feet: [(-4.0 + a.sin() * 3.0, -4.0), (4.0 + a.cos() * 3.0, -1.0)],
+        open: t < 0.75,
+        hands: [
+            Some((10.0 + a.sin() * 3.0, -38.0 + a.cos() * 3.0)),
+            Some((-9.0 + a.cos() * 3.0, -37.0 - a.sin() * 3.0)),
+        ],
     }
 }
 

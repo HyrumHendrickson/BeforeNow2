@@ -15,6 +15,8 @@ pub(super) fn sleeves(img: &mut Image, (x, y): Pt, who: i32, robe: &[Rgba], t: f
         [((6.0, 10.0), (13.0, 18.0)), ((-6.0, 9.0), (-13.0, 14.0))],
         [((9.0, 7.0), (20.0, 2.0)), ((-9.0, 7.0), (-20.0, 2.0))],
         [((8.0, 11.0), (12.0, 21.0)), ((-8.0, 11.0), (-12.0, 20.0))],
+        [((10.0, 5.0), (22.0, 4.0)), ((5.0, 11.0), (14.0, 18.0))],
+        [((12.0, 11.0), (17.0, 14.0)), ((-12.0, 11.0), (-17.0, 14.0))],
     ][who as usize];
     for (e, c) in arms {
         let (cx, cy) = (x + c.0, y + c.1 + lift);
@@ -78,7 +80,7 @@ pub(super) fn hood(img: &mut Image, f: &Form, robe: &[Rgba], t: f32, who: i32) {
     let q =
         |a: f32, b: f32| (x + (a * f.tilt.cos() - b * f.tilt.sin()) * z, y + (a * f.tilt.sin() + b * f.tilt.cos()) * z);
     // One cut of cloth, from the brow back into a long soft tip.
-    let to = [(-31.0, -5.0), (-27.0, -4.0), (-27.0, 0.0)][who as usize];
+    let to = [(-31.0, -5.0), (-27.0, -4.0), (-27.0, 0.0), (-31.0, -8.0), (-22.0, 3.0)][who as usize];
     let tip = (to.0 - flick * 0.4, to.1 + flick);
     part(img, robe[0], |l| {
         let mut cowl = curve(&[

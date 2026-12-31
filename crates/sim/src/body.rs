@@ -18,18 +18,35 @@ fn any_cell(x: f32, y: f32, mut f: impl FnMut(i32, i32) -> bool) -> bool {
     (y0..=y1).any(|cy| (x0..=x1).any(|cx| f(cx, cy)))
 }
 
+pub fn solid_at(lv: &Level, x: f32, y: f32) -> bool {
+    lv.solid(cell(x), cell(y))
+}
+
 pub fn blocked(lv: &Level, x: f32, y: f32) -> bool {
     any_cell(x, y, |cx, cy| lv.solid(cx, cy))
 }
 
-pub fn pricked(lv: &Level, x: f32, y: f32) -> bool {
-    // Only the lower part of a bramble hurts, so grazing the tips is safe.
-    any_cell(x, y, |cx, cy| lv.get(cx, cy) == Tile::Thorn && y > cy as f32 * T + 5.0)
+/// The middle of every bramble that pricks.
+pub fn thorns(lv: &Level, x: f32, y: f32) -> Vec<(f32, f32)> {
+    let mut out = vec![];
+    any_cell(x, y, |cx, cy| {
+        // Only the lower part of a bramble hurts, so grazing the tips is safe.
+        if lv.get(cx, cy) == Tile::Thorn && y > cy as f32 * T + 5.0 {
+            out.push(((cx as f32 + 0.5) * T, (cy as f32 + 0.5) * T));
+        }
+        false
+    });
+    out
 }
 
 /// Whether the knees are under water.
 pub fn wet(lv: &Level, x: f32, y: f32) -> bool {
     lv.get(cell(x), cell(y - 9.0)) == Tile::Water
+}
+
+/// Whether the chest is under water, and not only the legs.
+pub fn deep(lv: &Level, x: f32, y: f32) -> bool {
+    lv.get(cell(x), cell(y - 22.0)) == Tile::Water
 }
 
 /// Whether there is earth to hold to, close by on one side of the chest.

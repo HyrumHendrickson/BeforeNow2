@@ -1,10 +1,7 @@
 //! Edits as data. The window, the command line and batch scripts all speak
 //! this one language, so anything a person can do an agent can do too.
 
-use crate::{
-    format::{ints, letter},
-    Biome, Entity, Kind, Level, Power, Tile,
-};
+use crate::{format::ints, Biome, Clip, Entity, Kind, Level, Tag, Tile};
 use std::fmt;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -16,38 +13,68 @@ pub enum Cmd {
         w: i32,
         h: i32,
     },
-    /// Wells and waterfalls take a letter: the one given, or the next one free.
+    /// Changes every joined tile of the kind found there.
+    Flood {
+        tile: Tile,
+        x: i32,
+        y: i32,
+    },
+    /// Some things take a last word: the one given, or the usual one.
     Place {
         kind: Kind,
         x: i32,
         y: i32,
-        letter: Option<char>,
+        tag: Option<Tag>,
+    },
+    /// Changes the last word of whatever stands there.
+    Set {
+        x: i32,
+        y: i32,
+        tag: String,
+    },
+    Move {
+        from: (i32, i32),
+        to: (i32, i32),
     },
     Remove {
         x: i32,
         y: i32,
     },
+    /// Takes away every tile and thing in a rectangle.
+    Clear {
+        area: [i32; 4],
+    },
+    Copy {
+        area: [i32; 4],
+        to: (i32, i32),
+    },
     Name(String),
     Biome(Biome),
-    Ghost(Power),
     Resize {
         w: i32,
         h: i32,
     },
+    /// How much to add at the left, top, right and bottom.
+    Grow([i32; 4]),
 }
 
 impl Cmd {
     pub const HELP: &'static str = "\
 fill TILE X Y [W H]   paint a rectangle of tiles (one tile by default)
-place KIND X Y        stand something on the bottom edge of a cell
-place well X Y [A]    a way out, lettered a to z (the next free letter by default)
-place waterfall X Y [A]
-                      where a well elsewhere comes out, lettered in the same way
+flood TILE X Y        change every joined tile of the kind found there
+place KIND X Y [WHICH]
+                      stand something on the bottom edge of a cell. WHICH is the
+                      ghost in a grave, which item, or the letter of a well or
+                      waterfall (the next free letter by default)
+set X Y WHICH         change which ghost, item or letter it is
+move X Y X2 Y2        move whatever stands in a cell to another
 remove X Y            remove whatever stands in a cell
+clear X Y W H         remove every tile and thing in a rectangle
+copy X Y W H X2 Y2    copy a rectangle, tiles and things, to a new corner
 name WORDS...         rename the level
-biome BIOME           change the country it lies in
-ghost POWER           what the ghost in its grave has to give
-resize W H            crop or extend right and down";
+biome BIOME           change its background: the country it lies in
+resize W H            crop or extend right and down
+grow L T R B          add columns and rows at each side; less than 0 takes away";
 
     pub fn parse(line: &str) -> Result<Cmd, String> {
         let mut words = line.split_whitespace();
@@ -63,98 +90,70 @@ resize W H            crop or extend right and down";
                 .ok_or_else(bad)?;
                 Cmd::Fill { tile, x, y, w, h }
             }
+            "flood" => {
+                let tile = words.next().and_then(Tile::from_name).ok_or_else(bad)?;
+                let [x, y] = ints(words).ok_or_else(bad)?;
+                Cmd::Flood { tile, x, y }
+            }
             "place" => {
                 let kind = words.next().and_then(Kind::from_name).ok_or_else(bad)?;
                 let mut v: Vec<&str> = words.collect();
-                let named = (kind.lettered() && v.len() == 3).then(|| v.pop()).flatten();
-                let letter = named.map(|w| letter(w).ok_or_else(bad)).transpose()?;
+                let tag = if v.len() == 3 { v.pop() } else { None };
+                let tag = tag.map(|w| Tag::parse(kind, w).ok_or_else(bad)).transpose()?;
                 let [x, y] = ints(v.into_iter()).ok_or_else(bad)?;
-                Cmd::Place { kind, x, y, letter }
+                Cmd::Place { kind, x, y, tag }
+            }
+            "set" => {
+                let v: Vec<&str> = words.collect();
+                let [x, y, tag] = v[..] else { return Err(bad()) };
+                let [x, y] = ints([x, y].into_iter()).ok_or_else(bad)?;
+                Cmd::Set { x, y, tag: tag.into() }
+            }
+            "move" => {
+                let [x, y, x2, y2] = ints(words).ok_or_else(bad)?;
+                Cmd::Move { from: (x, y), to: (x2, y2) }
             }
             "remove" => {
                 let [x, y] = ints(words).ok_or_else(bad)?;
                 Cmd::Remove { x, y }
             }
+            "clear" => Cmd::Clear { area: ints(words).ok_or_else(bad)? },
+            "copy" => {
+                let [x, y, w, h, x2, y2] = ints(words).ok_or_else(bad)?;
+                Cmd::Copy { area: [x, y, w, h], to: (x2, y2) }
+            }
             "name" => Cmd::Name(words.collect::<Vec<_>>().join(" ")),
             "biome" => Cmd::Biome(words.next().and_then(Biome::from_name).ok_or_else(bad)?),
-            "ghost" => Cmd::Ghost(words.next().and_then(Power::from_name).ok_or_else(bad)?),
             "resize" => {
                 let [w, h] = ints(words).ok_or_else(bad)?;
                 Cmd::Resize { w, h }
             }
+            "grow" => Cmd::Grow(ints(words).ok_or_else(bad)?),
             _ => return Err(bad()),
         };
         Ok(cmd)
     }
-
-    pub fn apply(&self, lv: &mut Level) -> Result<(), String> {
-        let outside = |x, y| format!("{x} {y} is outside the level ({} x {})", lv.w, lv.h);
-        match *self {
-            Cmd::Fill { tile, x, y, w, h } => {
-                if w < 1 || h < 1 {
-                    return Err("width and height must be at least 1".into());
-                }
-                let (x1, y1) = (x.saturating_add(w).min(lv.w), y.saturating_add(h).min(lv.h));
-                if x1 <= 0 || y1 <= 0 || x >= lv.w || y >= lv.h {
-                    return Err(outside(x, y));
-                }
-                for ty in y.max(0)..y1 {
-                    for tx in x.max(0)..x1 {
-                        lv.set(tx, ty, tile);
-                    }
-                }
-            }
-            Cmd::Place { kind, x, y, letter } => {
-                if !lv.contains(x, y) {
-                    return Err(outside(x, y));
-                }
-                // One thing per cell, and only one of some things per level.
-                let single = matches!(kind, Kind::Spawn | Kind::Campfire | Kind::Grave);
-                let clash = |e: &Entity| {
-                    (e.x, e.y) == (x, y) || (single && e.kind == kind) || (letter.is_some() && e.letter == letter)
-                };
-                lv.entities.retain(|e| !clash(e));
-                let free = || ('a'..='z').find(|&c| lv.way(c).is_none());
-                let letter = if kind.lettered() { letter.or_else(free) } else { None };
-                if kind.lettered() && letter.is_none() {
-                    return Err("all 26 letters are in use".into());
-                }
-                lv.entities.push(Entity { kind, x, y, letter });
-            }
-            Cmd::Remove { x, y } => {
-                let before = lv.entities.len();
-                lv.entities.retain(|e| (e.x, e.y) != (x, y));
-                if lv.entities.len() == before {
-                    return Err(format!("nothing stands at {x} {y}"));
-                }
-            }
-            Cmd::Name(ref n) => lv.name = n.clone(),
-            Cmd::Biome(b) => lv.biome = b,
-            Cmd::Ghost(p) => lv.ghost = Some(p),
-            Cmd::Resize { w, h } => {
-                let ok = 1..=Level::MAX_SIDE;
-                if !ok.contains(&w) || !ok.contains(&h) {
-                    return Err(format!("sides must be 1 to {}", Level::MAX_SIDE));
-                }
-                lv.resize(w, h);
-            }
-        }
-        Ok(())
-    }
 }
+
+mod apply;
 
 impl fmt::Display for Cmd {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Cmd::Fill { tile, x, y, w: 1, h: 1 } => write!(f, "fill {} {x} {y}", tile.name()),
             Cmd::Fill { tile, x, y, w, h } => write!(f, "fill {} {x} {y} {w} {h}", tile.name()),
-            Cmd::Place { kind, x, y, letter: Some(c) } => write!(f, "place {} {x} {y} {c}", kind.name()),
+            Cmd::Flood { tile, x, y } => write!(f, "flood {} {x} {y}", tile.name()),
+            Cmd::Place { kind, x, y, tag: Some(t) } => write!(f, "place {} {x} {y} {t}", kind.name()),
             Cmd::Place { kind, x, y, .. } => write!(f, "place {} {x} {y}", kind.name()),
+            Cmd::Set { x, y, tag } => write!(f, "set {x} {y} {tag}"),
+            Cmd::Move { from: (x, y), to: (x2, y2) } => write!(f, "move {x} {y} {x2} {y2}"),
             Cmd::Remove { x, y } => write!(f, "remove {x} {y}"),
+            Cmd::Clear { area: [x, y, w, h] } => write!(f, "clear {x} {y} {w} {h}"),
+            Cmd::Copy { area: [x, y, w, h], to: (x2, y2) } => write!(f, "copy {x} {y} {w} {h} {x2} {y2}"),
             Cmd::Name(n) => write!(f, "name {n}"),
             Cmd::Biome(b) => write!(f, "biome {}", b.name()),
-            Cmd::Ghost(p) => write!(f, "ghost {}", p.name()),
             Cmd::Resize { w, h } => write!(f, "resize {w} {h}"),
+            Cmd::Grow([l, t, r, b]) => write!(f, "grow {l} {t} {r} {b}"),
         }
     }
 }

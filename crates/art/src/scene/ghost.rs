@@ -7,25 +7,26 @@ use crate::noise::{lerp, rnd};
 use crate::Id;
 use sim::{
     tune::{RISE, TAKE},
-    Deed,
+    Deed, Risen,
 };
 use std::f32::consts::{PI, TAU};
-use world::{Kind, Power, TILE};
+use world::{Power, TILE};
 
 impl Scene<'_> {
     pub(super) fn ghost(&mut self) {
         let Some(j) = self.cast.journey else { return };
-        let Some((cx, cy)) = self.lv.find(Kind::Grave) else { return };
         let bob = (self.view.time * 1.7).sin() * 3.0;
-        let (x, y) = ((cx * TILE + TILE / 2) as f32, ((cy + 1) * TILE - 134) as f32);
-        if let (Some(t), Some(power)) = (j.ghost, self.lv.ghost) {
-            let up = (t / RISE).min(1.0);
+        let over = |g: Risen| ((g.grave.0 * TILE + TILE / 2) as f32, ((g.grave.1 + 1) * TILE - 134) as f32);
+        if let Some(g) = j.ghost {
+            let up = (g.time / RISE).min(1.0);
             let ease = up * up * (3.0 - 2.0 * up);
+            let (x, y) = over(g);
             self.dusk(ease);
-            self.spirit(power, x, y + (1.0 - ease) * 70.0 + bob * ease, ease);
+            self.spirit(g.power, x, y + (1.0 - ease) * 70.0 + bob * ease, ease);
         }
-        if let Some((power, t)) = j.taken {
-            self.coming_in(power, t / TAKE, (x, y + bob));
+        if let Some(g) = j.taken {
+            let (x, y) = over(g);
+            self.coming_in(g.power, g.time / TAKE, (x, y + bob));
         }
         if let Some(t) = j.doing(Deed::Take).map(|t| (t - TAKE) / 0.4).filter(|t| (0.0..1.0).contains(t)) {
             self.arrival(t);

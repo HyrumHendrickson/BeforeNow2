@@ -1,7 +1,7 @@
 //! How rooms join: which well comes out of which waterfall. Passages go one
 //! way. They are kept in one file beside the levels.
 
-use crate::format::letter;
+use crate::tag::letter;
 use std::fmt;
 
 /// One side of a passage: a well or a waterfall in a room. Rooms go by their file's name.

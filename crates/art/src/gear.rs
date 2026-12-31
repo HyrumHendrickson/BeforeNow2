@@ -4,16 +4,22 @@ use crate::color::{hex, step};
 use crate::image::{Image, Rgba};
 use crate::palette::*;
 use crate::shape::{curve, disc, fill, limb, Pt};
+use world::Item;
 
 const REED: [Rgba; 5] = [hex(0x5a3a26), hex(0x8f6236), hex(0xc4934e), hex(0xe6c27a), hex(0xfbe8b0)];
 const WAX: [Rgba; 4] = [hex(0xb0946e), hex(0xdcc598), hex(0xf6e8c4), hex(0xfffbea)];
 
 pub const ICON: i32 = 24;
 
-/// Signs: pipes, candle, sword, whole heart, lost heart, dash, leap, cling.
+/// Where the signs stand on the sheet: every item in its order, then a whole
+/// heart and a lost one.
+pub const HEART: usize = Item::ALL.len();
+const SIGNS: usize = HEART + 2;
+
 pub fn icons() -> Image {
-    let mut img = Image::new(ICON * 8, ICON);
-    let painters: [fn(&mut Image); 8] = [pan_pipes, candle_sign, sword_sign, berry, bare_twig, dash, leap, cling];
+    let mut img = Image::new(ICON * SIGNS as i32, ICON);
+    let painters: [fn(&mut Image); SIGNS] =
+        [pan_pipes, candle_sign, sword_sign, shield_sign, boomerang_sign, berry, bare_twig];
     for (i, paint) in painters.into_iter().enumerate() {
         let mut one = Image::new(ICON, ICON);
         paint(&mut one);
@@ -56,6 +62,63 @@ fn sword_sign(img: &mut Image) {
     limb(img, (6.0, 18.0), (3.0, 21.0), 1.5, 1.5, &BARK, 1501);
 }
 
+fn shield_sign(img: &mut Image) {
+    shield(img, (12.0, 12.0), (9.0, 9.6));
+}
+
+fn boomerang_sign(img: &mut Image) {
+    boomerang(img, (7.5, 16.5), 2.3);
+}
+
+/// A round shield: planks, an iron rim, and a boss that catches the light.
+pub fn shield(img: &mut Image, (x, y): Pt, (rx, ry): Pt) {
+    for py in (y - ry) as i32 - 1..=(y + ry) as i32 + 1 {
+        for px in (x - rx) as i32 - 1..=(x + rx) as i32 + 1 {
+            let (dx, dy) = ((px as f32 + 0.5 - x) / rx, (py as f32 + 0.5 - y) / ry);
+            let d = (dx * dx + dy * dy).sqrt();
+            let light = 0.62 - (dx + dy) * 0.30;
+            let c = match d {
+                _ if d > 1.0 => continue,
+                _ if d > 0.80 => step(&STEEL[..4], light),
+                _ if d < 0.30 => step(&GOLD, light + 0.15),
+                // A pale cross, so that it is known at a glance.
+                _ if dx.abs() < 0.16 || dy.abs() < 0.13 => step(&WHEAT, light),
+                _ => step(&BARK[1..], light - if px % 4 == 0 { 0.2 } else { 0.0 }),
+            };
+            img.put(px, py, c);
+        }
+    }
+}
+
+/// Two arms from an elbow, which points along `turn`.
+pub fn boomerang(img: &mut Image, elbow: Pt, turn: f32) {
+    for side in [-1.0, 1.0] {
+        let a = turn + std::f32::consts::PI + side * 0.85;
+        let tip = (elbow.0 + a.cos() * 9.5, elbow.1 + a.sin() * 9.5);
+        limb(img, elbow, tip, 2.3, 1.5, &WHEAT, 1512);
+        // A band near each end.
+        let (bx, by) = (elbow.0 + a.cos() * 7.0, elbow.1 + a.sin() * 7.0);
+        img.put(bx as i32, by as i32, FALLS[1]);
+        img.put(bx as i32, by as i32 + 1, FALLS[0]);
+    }
+}
+
+pub const SPIN: i32 = 24;
+pub const SPINS: i32 = 8;
+
+/// The boomerang in the air, through one turn.
+pub fn spinning() -> Image {
+    let mut img = Image::new(SPIN * SPINS, SPIN);
+    for f in 0..SPINS {
+        let turn = f as f32 / SPINS as f32 * std::f32::consts::TAU;
+        let mut one = Image::new(SPIN, SPIN);
+        boomerang(&mut one, (12.0 + turn.cos() * 3.5, 12.0 + turn.sin() * 3.5), turn);
+        one.outline(INK);
+        img.stamp(&one, f * SPIN, 0);
+    }
+    img
+}
+
 /// Hearts are rowan berries, which keep harm away.
 fn berry(img: &mut Image) {
     twig(img);
@@ -82,36 +145,13 @@ fn bare_twig(img: &mut Image) {
     }
 }
 
-fn stroke(img: &mut Image, pts: &[Pt]) {
-    const MINT: [Rgba; 4] = [hex(0x3f9f9a), hex(0x7fe0c8), hex(0xc6fbe4), hex(0xffffff)];
-    for p in pts.windows(2) {
-        limb(img, p[0], p[1], 1.5, 1.5, &MINT, 1520);
-    }
-}
-
-fn dash(img: &mut Image) {
-    stroke(img, &[(11.0, 5.0), (19.0, 12.0), (11.0, 19.0)]);
-    [(3.0, 8.0, 8.0), (2.0, 12.0, 12.0), (3.0, 16.0, 8.0)].iter().for_each(|&(a, y, b)| stroke(img, &[(a, y), (b, y)]));
-}
-
-fn leap(img: &mut Image) {
-    stroke(img, &[(5.0, 12.0), (12.0, 4.0), (19.0, 12.0)]);
-    stroke(img, &[(5.0, 20.0), (12.0, 12.0), (19.0, 20.0)]);
-}
-
-fn cling(img: &mut Image) {
-    img.rect(17, 2, 4, 20, ROCK[3]);
-    img.rect(17, 2, 1, 20, ROCK[5]);
-    stroke(img, &[(14.0, 6.0), (6.0, 11.0), (14.0, 16.0)]);
-    stroke(img, &[(14.0, 6.0), (14.0, 16.0)]);
-}
-
 pub const HAND: i32 = 32;
 
-/// In hand, facing right: candle, pipes at the belt, pipes being played, the
-/// sword slung behind, three moments of candle flame, and two notes of music.
+/// Worn or in hand, facing right: candle, pipes at the belt, pipes being played, the
+/// sword slung behind, three moments of candle flame, two notes of music, the
+/// shield on the back, and the boomerang in the belt.
 pub fn in_hand() -> Image {
-    let mut img = Image::new(HAND * 9, HAND);
+    let mut img = Image::new(HAND * 11, HAND);
     let mut put = |i: i32, line: bool, paint: &dyn Fn(&mut Image)| {
         let mut one = Image::new(HAND, HAND);
         paint(&mut one);
@@ -173,5 +213,7 @@ pub fn in_hand() -> Image {
             }
         });
     }
+    put(9, true, &|img| shield(img, (16.0, 16.0), (7.5, 9.5)));
+    put(10, true, &|img| boomerang(img, (16.0, 11.0), -1.6));
     img
 }

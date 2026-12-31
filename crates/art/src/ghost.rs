@@ -1,6 +1,7 @@
 //! The ghosts: empty robes cut from the same cloth as the wanderer's, with a
 //! round hood, a ragged cape, and torn tails that drift. One streams on the
-//! wind, one hangs with its sleeves raised, one leans into the weather.
+//! wind, one hangs with its sleeves raised, one leans into the weather, one
+//! lies out flat as on water, and a broad one holds its sleeves full.
 
 use crate::color::{bayer, fade, hex, step};
 use crate::image::{Image, Rgba};
@@ -12,23 +13,25 @@ pub const GHOST_W: i32 = 120;
 pub const GHOST_H: i32 = 112;
 pub const GHOST_FRAMES: i32 = 16;
 /// Where each one's middle is, so that it can turn about without a jump.
-pub const MIDDLE: [i32; 3] = [66, 60, 62];
+pub const MIDDLE: [i32; 5] = [66, 60, 62, 64, 60];
 
 mod robe;
 
 use robe::{capelet, hood, lantern_eyes, sleeves};
 
 const LINE: Rgba = hex(0x222a52);
-const ROBES: [[Rgba; 6]; 3] = [
+const ROBES: [[Rgba; 6]; 5] = [
     [hex(0x3a4a82), hex(0x5670a6), hex(0x7f9cc6), hex(0xacc4dc), hex(0xd6e4e6), hex(0xfdf8e6)],
     [hex(0x2a5468), hex(0x41807f), hex(0x6aa893), hex(0x9accab), hex(0xcbe8c6), hex(0xf8fbdf)],
     [hex(0x4a4486), hex(0x6c66ac), hex(0x968fcb), hex(0xbdb8e0), hex(0xdedcf0), hex(0xfffaf2)],
+    [hex(0x1d4468), hex(0x2a6c92), hex(0x4499b8), hex(0x7cc6d6), hex(0xbce9ea), hex(0xf4fffa)],
+    [hex(0x5a4262), hex(0x866068), hex(0xb58a70), hex(0xd8b68c), hex(0xf0dcb6), hex(0xfffaea)],
 ];
 
 /// One row for each power, one column for each moment of a loop.
 pub fn ghosts() -> Image {
-    let mut img = Image::new(GHOST_W * GHOST_FRAMES, GHOST_H * 3);
-    for who in 0..3 {
+    let mut img = Image::new(GHOST_W * GHOST_FRAMES, GHOST_H * ROBES.len() as i32);
+    for who in 0..ROBES.len() as i32 {
         for f in 0..GHOST_FRAMES {
             img.stamp(&ghost(who, f as f32 / GHOST_FRAMES as f32), f * GHOST_W, who * GHOST_H);
         }
@@ -148,6 +151,30 @@ fn ghost(who: i32, t: f32) -> Image {
             sway: 0.55,
             size: 0.84,
             tilt: 0.16,
+        },
+        Form {
+            head: (80.0, 40.0),
+            from: PI * 0.74,
+            to: PI * 0.98,
+            long: 60.0,
+            spread: 5.4,
+            wide: 3.8,
+            n: 6,
+            sway: 0.74,
+            size: 0.80,
+            tilt: 0.34,
+        },
+        Form {
+            head: (60.0, 32.0),
+            from: PI * 0.50,
+            to: PI * 0.54,
+            long: 58.0,
+            spread: 8.6,
+            wide: 4.8,
+            n: 7,
+            sway: 0.38,
+            size: 0.92,
+            tilt: 0.0,
         },
     ];
     let f = &f[who as usize];

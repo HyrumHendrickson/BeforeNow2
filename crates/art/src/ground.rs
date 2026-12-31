@@ -17,11 +17,13 @@ pub fn paint_tile(img: &mut Image, lv: &Level, tx: i32, ty: i32, ox: i32, oy: i3
         Tile::Ground => earth(img, th, lv, tx, ty, ox, oy),
         Tile::Plank => plank(img, th, lv, tx, ty, ox, oy),
         Tile::Thorn => {
-            sprigs(img, th, tx, ty, ox, oy);
+            if !lv.walled(tx, ty) {
+                sprigs(img, th, tx, ty, ox, oy);
+            }
             bramble(img, tx, ox, oy);
         }
         Tile::Air if below == Tile::Ground => sprigs(img, th, tx, ty, ox, oy),
-        Tile::Air | Tile::Water => {}
+        Tile::Air | Tile::Water | Tile::Hollow => {}
     }
     if lv.get_clamped(tx, ty) != Tile::Ground && lv.get_clamped(tx, ty - 1) == Tile::Ground {
         roots(img, th, tx, ty, ox, oy);
@@ -47,7 +49,7 @@ fn earth(img: &mut Image, th: &Theme, lv: &Level, tx: i32, ty: i32, ox: i32, oy:
             }
         }
     }
-    let drowned = lv.get_clamped(tx, ty - 1) == Tile::Water;
+    let bare = lv.get_clamped(tx, ty - 1) == Tile::Water || lv.walled(tx, ty - 1);
     let far = (DEPTH * TILE) as f32;
     // Banks meet water cleanly; only faces open to the air crumble.
     let open = |dx: i32, dy: i32| !solid(dx, dy) && lv.get_clamped(tx + dx, ty + dy) != Tile::Water;
@@ -66,8 +68,8 @@ fn earth(img: &mut Image, th: &Theme, lv: &Level, tx: i32, ty: i32, ox: i32, oy:
             if side < bite - i32::from(u < 6) || d < bite || side + d < 5 || side + u < 2 {
                 continue;
             }
-            // Nothing green grows under murky water.
-            let hang = if drowned { 0 } else { fringe(wx) + (5 - side).max(0) * 2 };
+            // Nothing green grows under murky water, or in the dark of a cave.
+            let hang = if bare { 0 } else { fringe(wx) + (5 - side).max(0) * 2 };
             let c = if u < hang { turf(th, wx, wy, u, hang) } else { soil(th, wx, wy, edge, u - hang, l, d) };
             img.put(ox + px, oy + py, c);
         }
@@ -85,7 +87,7 @@ fn turf(th: &Theme, wx: i32, wy: i32, u: i32, hang: i32) -> Rgba {
     }
 }
 
-fn soil(th: &Theme, wx: i32, wy: i32, edge: f32, under: i32, left: i32, down: i32) -> Rgba {
+pub fn soil(th: &Theme, wx: i32, wy: i32, edge: f32, under: i32, left: i32, down: i32) -> Rgba {
     // Packed soil: soft crumbs, with proper stones only here and there.
     let c = clods(wx as f32, wy as f32, 12.0, 7);
     let stony = c.id % th.stones == 0 && c.inside > 0.9;

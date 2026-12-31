@@ -39,6 +39,15 @@ pub const WET_GRAVITY: f32 = 0.62;
 pub const WET_FALL: f32 = 95.0;
 pub const WET_JUMP: f32 = 0.86;
 
+/// Whoever cannot swim goes under for this long, and is then lost.
+pub const DROWN: f32 = 0.95;
+/// Swimming, for whoever can.
+pub const SWIM_RUN: f32 = 0.82;
+pub const SWIM_UP: f32 = 135.0;
+pub const SWIM_DOWN: f32 = 130.0;
+pub const SWIM_DRIFT: f32 = 26.0;
+pub const SWIM_ACCEL: f32 = 620.0;
+
 /// Marsh gas: seconds of warning, then seconds of fire.
 pub const GAS_WARNING: f32 = 1.5;
 pub const GAS_BURN: f32 = 1.7;
@@ -66,13 +75,25 @@ pub const SPRING_X: f32 = 165.0;
 pub const SPRING_Y: f32 = 1.02;
 pub const SPRING_LOCK: f32 = 0.12;
 
-/// How much harm the hero can take, and how long they show it.
-pub const HEARTS: i32 = 5;
+/// How much harm the hero can take when they set out, and how long they show
+/// it. Every life found adds one.
+pub const HEARTS: i32 = 3;
 pub const DAZE: f32 = 1.1;
 
 /// Seconds for one swing of the sword, and for one tune on the pipes.
 pub const SWING: f32 = 0.34;
 pub const TUNE: f32 = 1.7;
+/// Behind a raised shield: how fast they walk, as a share of running.
+pub const GUARD_RUN: f32 = 0.42;
+/// The boomerang: how fast it leaves, how hard it is drawn back, how fast it
+/// may come home, and how close is caught. It turns about six tiles out.
+pub const THROW: f32 = 0.24;
+pub const HURL: f32 = 390.0;
+pub const RECALL: f32 = 760.0;
+pub const HOME: f32 = 420.0;
+pub const CATCH: f32 = 15.0;
+/// How long a find is held up to be looked at.
+pub const SHOW: f32 = 1.5;
 /// How near a grave the pipes have to be played.
 pub const EARSHOT: f32 = 120.0;
 /// How long a ghost takes to rise before it can be spoken to.
@@ -100,3 +121,35 @@ pub const HIDDEN: f32 = 0.30;
 pub const POUR_FROM: f32 = 78.0;
 pub const POUR_SPEED: f32 = 120.0;
 pub const POUR: f32 = 0.16;
+
+/// A blow from a creature throws the hero back, and they cannot steer until
+/// they land or this long has passed.
+pub const REEL: f32 = 0.30;
+pub const KNOCK_X: f32 = 190.0;
+pub const KNOCK_Y: f32 = -190.0;
+/// The part of a swing that cuts, in seconds, and how far ahead it reaches.
+pub const CUT: std::ops::Range<f32> = 0.06..0.20;
+pub const BLADE: f32 = 50.0;
+
+/// Scarecrows: cuts they can take, how far off they notice a turned back, how
+/// fast they come, and how long an arm is raised before it falls.
+pub const CROW_HEALTH: i32 = 3;
+pub const CROW_SIGHT: f32 = 250.0;
+pub const CROW_SPEED: f32 = 96.0;
+pub const CROW_WIND: f32 = 0.50;
+
+/// The troll: cuts he can take, how far he looks, his pace, and the seconds he
+/// needs to get up and to sit down for good.
+pub const TROLL_HEALTH: i32 = 12;
+pub const TROLL_SIGHT: f32 = 420.0;
+pub const TROLL_SPEED: f32 = 62.0;
+pub const TROLL_WAKING: f32 = 2.6;
+pub const TROLL_FALL: f32 = 2.4;
+/// What he throws, and what runs through the ground when he strikes it.
+pub const ROCK_SPEED: f32 = 290.0;
+pub const ROCK_GRAVITY: f32 = 620.0;
+pub const RIPPLE_SPEED: f32 = 165.0;
+pub const RIPPLE_LIFE: f32 = 1.3;
+/// Being thrown by one who has you in his hand.
+pub const HURLED_X: f32 = 400.0;
+pub const HURLED_Y: f32 = -210.0;

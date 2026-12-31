@@ -4,11 +4,12 @@ use crate::scene::{Frame, Tex};
 use crate::{Art, Image, Terrain};
 
 pub fn render(art: &Art, terrain: &Terrain, frame: &Frame, w: i32, h: i32) -> Image {
-    let mut img = Image::new(w, h);
+    let mut img = Image::from_fn(w, h, |_, _| frame.sky);
     for b in &frame.blits {
         let src = match b.tex {
             Tex::Art(id) => art.get(id),
             Tex::Chunk(i) => &terrain.chunks[i],
+            Tex::Back(i) => terrain.backs[i].as_ref().expect("only caves have backs"),
             Tex::Shade => frame.shade.as_ref().expect("a frame that lays down the dark carries it"),
         };
         let [sx, sy, sw, sh] = b.src;

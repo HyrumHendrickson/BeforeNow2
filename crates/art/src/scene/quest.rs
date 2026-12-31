@@ -1,7 +1,7 @@
 //! The hero and what they carry; fires, and the light in a well.
 
 use super::{Scene, Tex};
-use crate::gear::HAND;
+use crate::gear::{HAND, SPIN, SPINS};
 use crate::hero::{look, Look, FEET, SIZE};
 use crate::noise::{rnd, smooth, FAR};
 use crate::relics::{CAMP_FRAMES, CAMP_H, CAMP_W};
@@ -9,13 +9,13 @@ use crate::well::{SHAFT_H, SHAFT_W};
 use crate::Id;
 use sim::{
     tune::{DASH_TIME, DAZE, HIDDEN, KINDLE, POUR, WELL_RIM},
-    Deed, Hero, Item, Journey,
+    Deed, Hero, Journey,
 };
 use std::f32::consts::PI;
-use world::TILE;
+use world::{Item, TILE};
 
 /// The share of a stoop at which the flame passes from one to the other.
-const TAKES: f32 = 0.45;
+pub(super) const TAKES: f32 = 0.45;
 
 impl Scene<'_> {
     pub(super) fn wanderer(&mut self, alpha: u8) {
@@ -71,29 +71,41 @@ impl Scene<'_> {
                 a,
             );
         };
-        match (j.held, behind) {
-            (Item::Sword, true) if j.doing(Deed::Swing).is_none() => hand(self, 3, 0, -42, !left, alpha),
-            (Item::Pipes, false) if j.doing(Deed::Tune).is_some() => {
-                hand(self, 2, 2, -39, left, alpha);
-                self.music(h, j.doing(Deed::Tune).unwrap_or(0.0));
-            }
-            (Item::Pipes, false) => hand(self, 1, 0, -30, left, alpha),
-            (Item::Candle, false) => {
-                // Stooping, the wick is held right into the fire.
-                let t = j.doing(Deed::Kindle).or(j.doing(Deed::Catch)).unwrap_or(0.0) / KINDLE;
-                let dip = (t * PI).sin().max(0.0).sqrt();
-                let (dx, dy) = (6 + (dip * 6.0) as i32, -36 + (dip * 5.0) as i32);
-                hand(self, 0, dx, dy, left, alpha);
-                if j.flame && j.doing(Deed::Catch).is_none_or(|_| t > TAKES) {
-                    let f = 4 + self.beat(9.0) % 3;
-                    hand(self, f, dx, dy, left, alpha);
-                    let (x, y) = (hx + way * (dx + 4 + shift.0), hy + dy + 5 + shift.1);
-                    let flicker = 200.0 + 45.0 * smooth(self.view.time * 6.0, 7.0, FAR, 37);
-                    self.put(Tex::Art(Id::Glow), [0, 0, 128, 128], x - 64, y - 64, false, flicker as u8);
+        for item in j.held.into_iter().flatten() {
+            match (item, behind) {
+                (Item::Shield, true) if !h.guard => hand(self, 9, -7, -34, left, alpha),
+                (Item::Sword, true) if j.doing(Deed::Swing).is_none() => hand(self, 3, 0, -42, !left, alpha),
+                (Item::Boomerang, false) if j.boomerang.is_none() => hand(self, 10, -4, -27, left, alpha),
+                (Item::Pipes, false) if j.doing(Deed::Tune).is_some() => {
+                    hand(self, 2, 2, -39, left, alpha);
+                    self.music(h, j.doing(Deed::Tune).unwrap_or(0.0));
                 }
+                (Item::Pipes, false) => hand(self, 1, 0, -30, left, alpha),
+                (Item::Candle, false) => {
+                    // Stooping, the wick is held right into the fire.
+                    let t = j.doing(Deed::Kindle).or(j.doing(Deed::Catch)).unwrap_or(0.0) / KINDLE;
+                    let dip = (t * PI).sin().max(0.0).sqrt();
+                    let (dx, dy) = (6 + (dip * 6.0) as i32, -36 + (dip * 5.0) as i32);
+                    hand(self, 0, dx, dy, left, alpha);
+                    if j.flame && j.doing(Deed::Catch).is_none_or(|_| t > TAKES) {
+                        let f = 4 + self.beat(9.0) % 3;
+                        hand(self, f, dx, dy, left, alpha);
+                        let (x, y) = (hx + way * (dx + 4 + shift.0), hy + dy + 5 + shift.1);
+                        let flicker = 200.0 + 45.0 * smooth(self.view.time * 6.0, 7.0, FAR, 37);
+                        self.put(Tex::Art(Id::Glow), [0, 0, 128, 128], x - 64, y - 64, false, flicker as u8);
+                    }
+                }
+                _ => {}
             }
-            _ => {}
         }
+    }
+
+    /// Out of the hand, and on its way back to it.
+    pub(super) fn boomerang(&mut self) {
+        let Some(b) = self.cast.journey.and_then(|j| j.boomerang.as_ref()) else { return };
+        let frame = (b.time * 22.0) as i32 % SPINS;
+        let (x, y) = (b.x.round() as i32 - SPIN / 2, b.y.round() as i32 - SPIN / 2);
+        self.put(Tex::Art(Id::Boomerang), [frame * SPIN, 0, SPIN, SPIN], x, y, false, 255);
     }
 
     fn music(&mut self, h: &Hero, t: f32) {
@@ -154,54 +166,8 @@ impl Scene<'_> {
     }
 
     /// The height below which a hero in a well is hidden by its near side.
-    fn lip(&self) -> Option<i32> {
+    pub(super) fn lip(&self) -> Option<i32> {
         let Some((Deed::Sink(c) | Deed::Climb(c), _)) = self.cast.journey?.deed else { return None };
         self.lv.way(c).map(|e| (e.y + 1) * TILE - WELL_RIM as i32 + 3)
-    }
-
-    /// Small things thrown up round the hero by what they do.
-    fn stir(&mut self, h: &Hero) {
-        match self.cast.journey.and_then(|j| j.deed) {
-            Some((Deed::Sink(_), t)) if t > 0.2 => {
-                if let Some(lip) = self.lip() {
-                    let t = t - 0.2;
-                    for i in 0..12 {
-                        let (side, lift) = ((rnd(i, 0, 42) - 0.5) * 70.0, 90.0 + 90.0 * rnd(i, 1, 42));
-                        let dy = 330.0 * t * t - lift * t;
-                        self.mote(9, h.x + side * t, lip as f32 - 2.0 + dy.min(0.0), false, 235.0);
-                    }
-                }
-            }
-            // Sparks, as the flame passes over.
-            Some((Deed::Kindle | Deed::Catch, t)) if t > KINDLE * TAKES => {
-                let s = (t / KINDLE - TAKES) / (1.0 - TAKES);
-                for i in 0..12 {
-                    let (side, up) = ((rnd(i, 0, 44) - 0.5) * 40.0, 14.0 + 26.0 * rnd(i, 1, 44));
-                    let (x, y) = (h.x + h.facing * 21.0 + side * s, h.y - 22.0 - up * s);
-                    self.mote(1, x, y, false, 255.0 * (1.0 - s));
-                }
-            }
-            // Warmth going in, as the hearts mend.
-            Some((Deed::Sit, t)) if t > 0.0 && t < 1.7 => {
-                for i in 0..14 {
-                    let s = (t - rnd(i, 0, 43) * 0.8) / 0.9;
-                    if (0.0..1.0).contains(&s) {
-                        let x = h.x + (rnd(i, 1, 43) - 0.5) * 34.0 + (s * 6.0 + i as f32).sin() * 2.0;
-                        self.mote(1, x, h.y - 4.0 - s * 38.0, false, 255.0 * (s * PI).sin());
-                    }
-                }
-            }
-            _ => {}
-        }
-        // Fresh out of water, they drip.
-        if h.splash < 1.1 && !h.wet {
-            for i in 0..14 {
-                let t = h.splash - rnd(i, 0, 45) * 0.7;
-                if (0.0..0.4).contains(&t) {
-                    let (x, y) = (h.x + (rnd(i, 1, 45) - 0.5) * 22.0, h.y - 8.0 - 26.0 * rnd(i, 2, 45));
-                    self.mote(9, x, (y + 260.0 * t * t).min(h.y), false, 235.0);
-                }
-            }
-        }
     }
 }

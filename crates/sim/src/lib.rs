@@ -2,6 +2,8 @@
 //! give the same result, which is what lets tools and tests play the game.
 
 mod body;
+mod boomerang;
+pub mod foe;
 mod gas;
 mod hero;
 mod journey;
@@ -10,9 +12,10 @@ mod saved;
 pub mod tune;
 mod wisp;
 
+pub use boomerang::Boomerang;
 pub use gas::{gas, vent_surface, Gas};
 pub use hero::{Hero, Input};
-pub use journey::{Deed, Event, Item, Journey, Near};
+pub use journey::{Deed, Event, Find, Journey, Near, Risen, Stands};
 pub use reach::{unreached, Reach};
 pub use saved::Saved;
 pub use wisp::Wisp;

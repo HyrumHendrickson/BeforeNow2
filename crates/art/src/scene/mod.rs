@@ -2,13 +2,16 @@
 
 mod aurora;
 mod backdrop;
+mod foes;
 mod ghost;
 mod light;
 mod marsh;
 mod plants;
 mod quest;
+mod stir;
 mod things;
 
+use crate::image::Rgba;
 use crate::{Art, Id, Image, Terrain, CHUNK};
 use light::Light;
 use sim::{Hero, Journey, Wisp};
@@ -18,6 +21,8 @@ use world::{Level, TILE};
 pub enum Tex {
     Art(Id),
     Chunk(usize),
+    /// The wall of the caves in that chunk.
+    Back(usize),
     /// The dark of this one frame.
     Shade,
 }
@@ -51,6 +56,8 @@ pub struct View {
 pub struct Frame {
     pub blits: Vec<Blit>,
     pub shade: Option<Image>,
+    /// What there is above the backdrop, in views taller than it.
+    pub sky: Rgba,
 }
 
 /// Everyone on stage.
@@ -79,7 +86,8 @@ struct Scene<'a> {
 
 pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast) -> Frame {
     let mut s = Scene { art, lv, view, hero: cast.hero, cast, clip: None, lights: vec![], shade: None, out: vec![] };
-    s.backdrop();
+    let sky = art.get(s.backdrop()).get(0, 0);
+    s.caves(terrain);
     s.things();
     s.tufts(false);
     // A wading hero is behind the murk and the banks, but never lost in them.
@@ -89,13 +97,17 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
     }
     s.water();
     if wading {
-        s.wanderer(105);
+        // Whoever swims has to be followed with the eye.
+        s.wanderer(if s.hero.is_some_and(|h| h.deep) { 185 } else { 105 });
     }
     s.ground(terrain);
+    s.finds();
+    s.foes();
     s.ghost();
     if !wading {
         s.wanderer(255);
     }
+    s.boomerang();
     s.tufts(true);
     s.gas_fires();
     s.ghost_lights();
@@ -103,7 +115,7 @@ pub fn compose(art: &Art, terrain: &Terrain, lv: &Level, view: View, cast: Cast)
     s.hero_light();
     s.darkness();
     s.motes();
-    Frame { blits: s.out, shade: s.shade }
+    Frame { blits: s.out, shade: s.shade, sky }
 }
 
 impl Scene<'_> {
@@ -127,6 +139,13 @@ impl Scene<'_> {
         while x < self.view.w {
             self.out.push(Blit { tex: Tex::Art(id), src: [0, 0, img.w, img.h], x, y, flip: false, alpha: 255 });
             x += img.w;
+        }
+    }
+
+    fn caves(&mut self, terrain: &Terrain) {
+        for i in (0..terrain.backs.len()).filter(|&i| terrain.backs[i].is_some()) {
+            let (cx, cy) = (i as i32 % terrain.cols, i as i32 / terrain.cols);
+            self.put(Tex::Back(i), [0, 0, CHUNK, CHUNK], cx * CHUNK, cy * CHUNK, false, 255);
         }
     }
 

@@ -79,6 +79,13 @@ impl Play {
         };
         let x = keep(self.cam.0 - w as f32 / 2.0, w, lv.w * TILE);
         let y = if h >= lv.h * TILE { lv.h * TILE - h } else { keep(self.cam.1 - h as f32 * 0.62, h, lv.h * TILE) };
-        (x, y)
+        (x, y + self.tremor())
+    }
+
+    /// The ground shaking, for a moment, if it is.
+    fn tremor(&self) -> i32 {
+        let j = &self.journey;
+        let strong = if self.calm { 0.0 } else { j.quake * j.quake * 5.0 };
+        ((j.hero.clock * 55.0).sin() * strong).round() as i32
     }
 }

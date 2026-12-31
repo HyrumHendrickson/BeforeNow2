@@ -1,8 +1,8 @@
 //! The hooded wanderer. Each frame is a pose; one painter dresses them all.
 
+mod arms;
 mod body;
 mod deeds;
-mod swing;
 
 use crate::image::Image;
 use crate::shape::Pt;
@@ -38,24 +38,23 @@ pub struct Look {
 }
 
 pub fn look(h: &Hero, time: f32, deed: Option<(Deed, f32)>) -> Look {
-    if let Some((Deed::Swing, t)) = deed {
-        let (x, y) = swing::cell(h, time, t);
-        return Look { id: Id::HeroSwing, src: [x, y, swing::W, swing::H], shift: (0, 0) };
+    if let Some(((x, y), shift)) = arms::cell(h, time, deed) {
+        return Look { id: Id::HeroArms, src: [x, y, arms::W, arms::H], shift };
     }
-    if let Some(at) = deed.and_then(|(d, t)| deeds::cell(d, t)) {
+    if let Some(at) = deed.and_then(|(d, t)| deeds::cell(d, t)).or(deeds::afloat(h, time)) {
         return Look { id: Id::HeroDeeds, src: [at.0 * SIZE, at.1 * SIZE, SIZE, SIZE], shift: deeds::shift(at) };
     }
     Look { id: Id::Hero, src: [frame(h, time) * SIZE, 0, SIZE, SIZE], shift: (0, 0) }
 }
 
-pub const SWING: (i32, i32) = (swing::W, swing::H);
+pub const ARMS: (i32, i32) = (arms::W, arms::H);
 
 pub fn deeds() -> Image {
     deeds::sheet()
 }
 
-pub fn swings() -> Image {
-    swing::sheet()
+pub fn arms() -> Image {
+    arms::sheet()
 }
 
 /// Picks the frame that suits how the hero is moving.
@@ -74,11 +73,13 @@ fn frame(h: &Hero, time: f32) -> i32 {
             _ => DIVE,
         };
     }
-    if h.vx.abs() > 12.0 && h.vx * h.facing < 0.0 {
+    if h.vx.abs() > 12.0 && h.vx * h.facing < 0.0 && !h.guard {
         return SKID;
     }
     if h.vx.abs() > 25.0 {
-        return IDLE + ((h.stride / CYCLE).fract() * RUN as f32) as i32 % RUN;
+        // Backing away behind a shield, the steps run backwards.
+        let stride = if h.vx * h.facing < 0.0 { -h.stride } else { h.stride };
+        return IDLE + ((stride / CYCLE).rem_euclid(1.0) * RUN as f32) as i32 % RUN;
     }
     if h.landed < 0.09 {
         return LAND;

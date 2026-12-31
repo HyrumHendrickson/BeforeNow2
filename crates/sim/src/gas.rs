@@ -37,12 +37,14 @@ fn vents(lv: &Level) -> impl Iterator<Item = &Entity> {
     lv.entities.iter().filter(|e| e.kind == Kind::Vent)
 }
 
-pub fn burnt(lv: &Level, x: f32, y: f32, clock: f32) -> bool {
-    vents(lv).any(|e| {
+/// The middle of every fire that burns a hero here.
+pub fn fires(lv: &Level, x: f32, y: f32, clock: f32) -> impl Iterator<Item = (f32, f32)> + '_ {
+    vents(lv).filter_map(move |e| {
         let (fx, fy) = vent_surface(lv, e);
         let touching = (x - fx).abs() < FLAME_HALF_W + HALF_W && y > fy - FLAME_H && y - HEIGHT < fy;
         // The first and last flickers are harmless.
-        touching && matches!(gas(e.x, clock), Gas::Burning(p) if (0.12..0.85).contains(&p))
+        let hot = matches!(gas(e.x, clock), Gas::Burning(p) if (0.12..0.85).contains(&p));
+        (touching && hot).then_some((fx, fy - FLAME_H / 2.0))
     })
 }
 

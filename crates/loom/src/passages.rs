@@ -2,7 +2,7 @@
 
 use stage::{load_links, save_links, Book};
 use std::collections::BTreeSet;
-use world::{End, Kind, Links};
+use world::{End, Kind, Level, Links, Tag};
 
 fn find(books: &[Book], end: &End) -> Result<Kind, String> {
     let book = books.iter().find(|b| b.room() == end.room).ok_or(format!("there is no room `{}`", end.room))?;
@@ -52,6 +52,20 @@ pub fn describe(books: &[Book], links: &Links) -> Vec<String> {
         }
     }
     out
+}
+
+/// Every ghost and item, and where each can be found.
+pub fn finds(books: &[Book]) -> Vec<String> {
+    let tags = Tag::choices(Kind::Grave).into_iter().chain(Tag::choices(Kind::Item));
+    let all = || books.iter().filter_map(|b| Some((b.room(), b.level.as_ref().ok()?)));
+    let line = |tag: Tag| {
+        let at = |(room, lv): (&str, &Level)| -> Vec<String> {
+            lv.entities.iter().filter(|e| e.tag == tag).map(|e| format!("{room} {} {}", e.x, e.y)).collect()
+        };
+        let places: Vec<String> = all().flat_map(at).collect();
+        format!("  {tag}: {}", if places.is_empty() { "nowhere yet".into() } else { places.join(", ") })
+    };
+    std::iter::once("ghosts and items".to_string()).chain(tags.map(line)).collect()
 }
 
 /// Passages between things that are not there, wells and waterfalls left out,
@@ -108,7 +122,6 @@ fn spread<'a>(rooms: &[&Book], first: Option<&'a str>, links: &'a Links, back: b
 #[cfg(test)]
 mod tests {
     use super::*;
-    use world::Level;
 
     /// The rooms that ship make one world, with every well and waterfall in use.
     #[test]

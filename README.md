@@ -4,13 +4,19 @@ A pixel art metroidvania set in a folklore countryside: hedgerows and hill farms
 
 ![The title screen](docs/title.png)
 
-Three journeys can be kept side by side. Each is written down at every fire, in `journey-1.txt` to `journey-3.txt` beside the `levels` folder.
+Three journeys can be kept side by side. Each is written down at every fire, in `journey-1.txt` to `journey-3.txt` beside the `levels` folder. To be rid of one, press its delete button, or Delete, where you choose a journey.
 
-You carry one thing at a time: **pipes** that wake the dead, a **candle** that carries fire, or a **sword**. Campfires are where you change your mind, but all but one are cold, and a candle goes out at the first knock. In each place there is a grave, and in each grave somebody who can teach you to move as they once did.
+You set out with nothing. Out there are **pipes** that wake the dead, a **candle** that carries fire, a **sword**, a **shield** and a **boomerang**, and you can hold one of them at a time. Campfires are where you change your mind, but all but one are cold, and a candle goes out at the first knock. Here and there is a grave, and in each grave somebody who can teach you what they once could: to dash, to leap, to climb, to swim, or to hold two things at once.
+
+You begin with three hearts. The same ghost or item may wait in several places; find one, and every other becomes another heart. When you fall, you wake at the last fire you sat by.
+
+Not everything out there is friendly. Keep an eye on the scarecrows. And if you must play your pipes to a stone troll, have somewhere to run.
+
+![A troll, awake](docs/troll.png)
 
 ![Speaking with a ghost](docs/ghost.png)
 
-**Early days.** There are three places, joined in a loop, and a level editor to make more. Enemies, puzzles and sound come next; [TODO.md](TODO.md) has the plan.
+**Early days.** There are three places, joined in a loop, two kinds of creature, and a level editor to make more. More creatures, puzzles and sound come next; [TODO.md](TODO.md) has the plan.
 
 | | |
 | --- | --- |
@@ -32,9 +38,11 @@ Every journey starts in the meadow and goes on down its wells: jump into one, an
 | Keys | |
 | --- | --- |
 | Arrows, or A and D | walk |
-| Space, Z, W or Up | jump; hold to jump higher; in water, kick upwards |
+| Space, Z, W or Up | jump; hold to jump higher |
 | Down + jump | drop through a plank |
-| X or J | use what you hold: swing, or play |
+| Jump, Down | in deep water, up and down, once you can swim |
+| X or J | use what you hold: swing, play, throw; keep it down to hold up the shield |
+| V or L | the same for your other hand, once you have the use of it |
 | E | light, sit by a fire, open your pack while sitting, speak |
 | C, K or Shift | dash, once a ghost has taught you |
 | Esc or P | pause |
@@ -52,26 +60,28 @@ loom                                 # pick a level from the list, or start a ne
 
 ![Loom](docs/loom.png)
 
-| In the window | |
+The palette on the left holds everything there is to place, sorted into tiles, places, items, ghosts and scenery. The panel on the right shows whatever is selected: which ghost lies in a grave, which item this is and where else it can be found, where a well comes out. Below that are the level's name, background and size, a list of problems to click on, and a small map. F1 shows every key.
+
+| Tool | |
 | --- | --- |
-| Left button | paint, or place a thing |
-| Right button | erase |
-| Shift + drag | fill a box of tiles |
-| Middle button, or Space + drag | move the view (arrows and WASD work too) |
-| Wheel | zoom |
-| 1 2 3 4 5 | ground, plank, thorn, water, erase |
-| G | grid |
-| B | meadow, swamp or fjord |
-| T | what the ghost here teaches |
+| Select (V) | click a thing, or drag a box round some; drag or use the arrows to move it, ctrl + drag to copy it |
+| Brush (B) | paint tiles; the right button erases; `[` and `]` change the size |
+| Box (R), Fill (F) | a rectangle of tiles, or every joined tile of one kind |
+| Pick (I), or Alt + click | go on with whatever you click |
+
+| Keys | |
+| --- | --- |
+| Ctrl + C, X, V, D | copy, cut, paste, duplicate, also from one room to another |
+| T | the next ghost, item or letter for what is selected |
+| Ctrl + Z, Y, S | undo, redo, save |
+| Wheel, Space + drag, 0 | zoom, move the view, see the whole level |
+| G, L, K | the grid; how dark it will be; which ledges need a power |
+| P, Shift + P | play from the spawn, or from the pointer |
 | M | the map, where rooms are joined |
-| N | rename the level |
-| P | play the level right here, and stop |
-| Ctrl+Z, Ctrl+Y, Ctrl+S | undo, redo, save |
-| Esc | back to the list of levels |
 
-While trying a level out, 1 to 3 change the item and T gives every power.
+While trying a level out, 1 to 5 put an item in hand and T gives every power.
 
-**Joining rooms.** Give each room a waterfall to arrive by and a well to leave by. On the map, click a well and then the waterfall it should come out of. Right click either to close the passage.
+**Joining rooms.** Give each room a waterfall to arrive by and a well to leave by. On the map, click a well and then the waterfall it should come out of. Right click either to close the passage. A selected well also lists every waterfall it could lead to.
 
 ![The map of rooms](docs/map.png)
 
@@ -86,6 +96,7 @@ loom do levels/meadow.level fill plank 40 20 5 1  # one edit
 loom run levels/meadow.level < edits.txt          # many edits, all or none
 loom check levels/meadow.level                    # mistakes, unreachable places, what needs a power
 loom rooms                                        # where every well leads
+loom do levels/fen.level set 36 21 swim           # change which ghost lies in a grave
 loom link meadow b fen a                          # lead a well to a waterfall
 loom render levels/meadow.level out.png           # paint it exactly as the game does
 loom help

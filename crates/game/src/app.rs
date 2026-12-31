@@ -4,7 +4,7 @@ use crate::room::Room;
 use crate::settings::Settings;
 use art::{palette as pal, Art};
 use macroquad::prelude::*;
-use sim::{Event, Input, Journey};
+use sim::{Event, Find, Input, Journey};
 use stage::{keys, load_links, shelf, Book, Nav, Pad, Picker, Screen, Ui};
 use world::{End, Level, Links};
 
@@ -21,7 +21,7 @@ enum Mode {
     /// The journeys kept, what to do with one, and whether to lose it.
     Journeys,
     Journey(usize),
-    Erase(usize),
+    Delete(usize),
     Playing,
     Paused,
     /// Sitting by a fire with the pack open, choosing what to carry.
@@ -106,7 +106,7 @@ impl App {
         }
         let stroll = matches!(
             self.mode,
-            Mode::Title | Mode::Journeys | Mode::Journey(_) | Mode::Erase(_) | Mode::Settings { paused: false }
+            Mode::Title | Mode::Journeys | Mode::Journey(_) | Mode::Delete(_) | Mode::Settings { paused: false }
         )
         .then(|| get_time() as f32 + 3.0);
         self.room.draw(&self.art, &mut self.screen, &self.set, stroll);
@@ -115,10 +115,12 @@ impl App {
             Mode::Settings { paused } => self.settings(paused),
             Mode::Journeys => self.journeys(),
             Mode::Journey(slot) => self.journey(slot),
-            Mode::Erase(slot) => self.erase(slot),
+            Mode::Delete(slot) => self.delete(slot),
             Mode::Playing => {
-                self.pad.draw(&self.ui, self.room.play.journey.hero.powers.has(world::Power::Dash));
+                let powers = self.room.play.journey.hero.powers;
+                self.pad.draw(&self.ui, powers.has(world::Power::Dash), powers.has(world::Power::Carry));
                 self.hud();
+                self.rival();
                 self.prompt();
                 self.hint();
                 self.tell(dt);
@@ -141,6 +143,8 @@ impl App {
             jump: k.jump || fingers.jump,
             down: k.down || fingers.down,
             act: k.act || fingers.act,
+            act2: k.act2 || fingers.act2,
+            guard: false,
             talk: k.talk || fingers.talk,
             dash: k.dash || fingers.dash,
         };
@@ -159,15 +163,28 @@ impl App {
                 self.say("You wake beside the last fire you sat by.");
             }
             Event::Hurt => self.fade = 0.45,
+            Event::Struck | Event::Seized => {}
+            Event::Roused => self.say("The stone draws breath."),
             Event::Rest => self.keep(),
             Event::Pack => {
                 self.go(Mode::Camp);
-                self.row = self.room.play.journey.held as usize;
+                self.row = self.room.play.journey.held[0].map_or(0, |i| i as usize);
             }
             Event::Speak => self.go(Mode::Talk(0)),
             Event::CandleLit => self.say("The candle is lit. Any harm will put it out."),
             Event::FireLit => {
-                self.say("The fire is lit. You can rest here now.");
+                self.say("The fire is lit. Sit by it, and this is where you will wake.");
+                self.keep();
+            }
+            Event::Found(Find::Life) => {
+                self.say("Rowan berries, which keep harm away. You have one more heart, and every one is whole.");
+                self.news.1 = 7.0;
+                self.keep();
+            }
+            Event::Found(Find::Item(item)) => {
+                let packed = if self.room.play.journey.holds(item) { "" } else { " It is in your pack." };
+                self.say(&format!("{}{packed}", camp::found(item)));
+                self.news.1 = 7.0;
                 self.keep();
             }
             Event::GhostTaken(power) => {
@@ -225,7 +242,7 @@ impl App {
             "arrows to walk    space to jump    X to use what you hold    E to talk, light and rest    esc to pause";
         let (u, a) = (Ui::unit(), (2.0 - self.walked).clamp(0.0, 1.0));
         let size = (15.0 * u).min(screen_width() / 32.0);
-        if self.set.hints && a > 0.0 && screen_width() > 560.0 {
+        if self.set.hints && self.room.play.journey.rival().is_none() && a > 0.0 && screen_width() > 560.0 {
             let tint = |c| art::color::fade(c, (a * 255.0) as u8);
             self.ui.centred(text, screen_width() / 2.0, screen_height() - 10.0 * u, size, tint(pal::LIGHT));
         }

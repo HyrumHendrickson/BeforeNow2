@@ -11,10 +11,12 @@ pub enum Tile {
     Thorn,
     /// Murky water. Slows the hero, who can always kick back up out of it.
     Water,
+    /// Air with earth behind it: the inside of a cave. No grass grows there.
+    Hollow,
 }
 
 impl Tile {
-    pub const ALL: [Tile; 5] = [Tile::Air, Tile::Ground, Tile::Plank, Tile::Thorn, Tile::Water];
+    pub const ALL: [Tile; 6] = [Tile::Air, Tile::Ground, Tile::Plank, Tile::Thorn, Tile::Water, Tile::Hollow];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -23,6 +25,7 @@ impl Tile {
             Tile::Plank => "plank",
             Tile::Thorn => "thorn",
             Tile::Water => "water",
+            Tile::Hollow => "hollow",
         }
     }
 
@@ -34,6 +37,7 @@ impl Tile {
             Tile::Plank => '=',
             Tile::Thorn => '^',
             Tile::Water => '~',
+            Tile::Hollow => ':',
         }
     }
 
@@ -73,21 +77,27 @@ pub enum Kind {
     Stabbur,
     Longship,
     Cairn,
-    /// One who stayed out until sunrise, and is stone.
+    /// One who stayed out until sunrise, and is stone, unless he hears music.
     Troll,
+    /// Straw on a pole. It moves when nobody is looking.
+    Scarecrow,
     /// A resting place. Lit, it is where items are changed and the fallen wake.
     Campfire,
-    /// An old grave. Pipes played beside it wake whoever lies there.
+    /// An old grave. Pipes played beside it wake whoever lies
+    /// there. Once a ghost is taken in, its other graves give way.
     Grave,
     /// The way out of a room. Whoever drops into one is poured out of a
     /// waterfall elsewhere. Each has a letter; `world.links` joins them.
     Well,
     /// Where wells come out. Nobody goes back up one.
     Waterfall,
+    /// Something to be found. Once it is, every other one like it gives
+    /// way to a life.
+    Item,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 25] = [
+    pub const ALL: [Kind; 27] = [
         Kind::Spawn,
         Kind::Oak,
         Kind::Birch,
@@ -109,10 +119,12 @@ impl Kind {
         Kind::Longship,
         Kind::Cairn,
         Kind::Troll,
+        Kind::Scarecrow,
         Kind::Campfire,
         Kind::Grave,
         Kind::Well,
         Kind::Waterfall,
+        Kind::Item,
     ];
 
     pub fn name(self) -> &'static str {
@@ -138,16 +150,13 @@ impl Kind {
             Kind::Longship => "longship",
             Kind::Cairn => "cairn",
             Kind::Troll => "troll",
+            Kind::Scarecrow => "scarecrow",
             Kind::Campfire => "campfire",
             Kind::Grave => "grave",
             Kind::Well => "well",
             Kind::Waterfall => "waterfall",
+            Kind::Item => "item",
         }
-    }
-
-    /// Whether it is one side of a passage, and so has a letter.
-    pub fn lettered(self) -> bool {
-        matches!(self, Kind::Well | Kind::Waterfall)
     }
 
     pub fn from_name(s: &str) -> Option<Kind> {

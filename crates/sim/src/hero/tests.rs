@@ -17,7 +17,8 @@ fn play(lv: &Level, hero: &mut Hero, inp: Input, secs: f32) -> f32 {
     top
 }
 
-const JUMP: Input = Input { axis: 0.0, jump: true, down: false, act: false, talk: false, dash: false };
+const JUMP: Input =
+    Input { axis: 0.0, jump: true, down: false, act: false, act2: false, talk: false, dash: false, guard: false };
 
 #[test]
 fn full_jump_clears_five_tiles_and_a_tap_does_not() {
@@ -73,12 +74,16 @@ fn brambles_return_the_hero_to_safety() {
 }
 
 #[test]
-fn water_slows_but_never_traps() {
+fn swimmers_go_where_they_like() {
     let mut lv = field();
     (0..40).for_each(|x| (13..18).for_each(|y| lv.set(x, y, Tile::Water)));
     let mut h = Hero::at_cell(5, 17);
+    h.powers.give(Power::Swim);
     play(&lv, &mut h, Input { axis: 1.0, ..Default::default() }, 1.0);
-    assert!(h.wet && h.vx < RUN * 0.7);
+    assert!(h.wet && h.vx < RUN * 0.9);
+    let up = h.y;
+    play(&lv, &mut h, Input { down: true, ..Default::default() }, 0.4);
+    assert!(h.y > up, "down is down");
     let mut top = h.y;
     for _ in 0..6 {
         top = top.min(play(&lv, &mut h, JUMP, 0.3));
@@ -90,7 +95,7 @@ fn water_slows_but_never_traps() {
 #[test]
 fn marsh_gas_warns_then_burns() {
     let mut lv = field();
-    lv.entities.push(world::Entity { kind: world::Kind::Vent, x: 8, y: 17, letter: None });
+    lv.entities.push(world::Entity { kind: world::Kind::Vent, x: 8, y: 17, tag: world::Tag::None });
     let mut h = Hero::at_cell(8, 17);
     let mut warned = false;
     while h.falls == 0 {
@@ -151,4 +156,20 @@ fn cling_climbs_between_walls() {
     let y = h.y;
     play(&lv, &mut h, Input { axis: 1.0, ..JUMP }, 0.1);
     assert!(h.vx < 0.0 && h.y < y, "springs up and away");
+}
+
+#[test]
+fn deep_water_drowns_and_shallow_water_only_slows() {
+    let mut lv = field();
+    (10..20).for_each(|x| lv.set(x, 17, Tile::Water));
+    (20..30).for_each(|x| (13..18).for_each(|y| lv.set(x, y, Tile::Water)));
+    let mut h = Hero::at_cell(5, 17);
+    h.x = 200.0;
+    play(&lv, &mut h, JUMP, 1.5);
+    assert!(h.wet && h.falls == 0, "wading is safe");
+    h.x = 400.0;
+    play(&lv, &mut h, JUMP, DROWN * 0.8);
+    assert!(h.deep && h.drowning > 0.0 && h.falls == 0, "there is a moment to see it coming");
+    play(&lv, &mut h, JUMP, DROWN * 0.4);
+    assert_eq!(h.falls, 1);
 }

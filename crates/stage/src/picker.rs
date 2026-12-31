@@ -1,6 +1,6 @@
 //! A wall of framed views to choose from: levels, or journeys.
 
-use crate::{color, Book, Ui};
+use crate::{color, pressed, Book, Ui};
 use art::{
     palette as pal,
     scene::{compose, Cast, View},
@@ -18,6 +18,8 @@ pub struct Card {
     pub note: String,
     pub view: Option<Texture2D>,
     pub broken: bool,
+    /// Whether there is something here that can be deleted.
+    pub delete: bool,
 }
 
 impl Card {
@@ -28,15 +30,16 @@ impl Card {
                 note: book.file.clone(),
                 view: Some(portrait(art, lv, lv.spawn())),
                 broken: false,
+                delete: false,
             },
-            Err(e) => Card { title: book.file.clone(), note: e.clone(), view: None, broken: true },
+            Err(e) => Card { title: book.file.clone(), note: e.clone(), view: None, broken: true, delete: false },
         }
     }
 
     /// The level around its campfire, for a journey resting there.
     pub fn resting(art: &Art, lv: &Level, title: String, note: String) -> Card {
         let view = portrait(art, lv, lv.find(Kind::Campfire).map(|(x, y)| (x - 2, y)));
-        Card { title, note, view: Some(view), broken: false }
+        Card { title, note, view: Some(view), broken: false, delete: true }
     }
 }
 
@@ -59,6 +62,7 @@ fn portrait(art: &Art, lv: &Level, at: Option<(i32, i32)>) -> Texture2D {
 
 pub enum Pick {
     Card(usize),
+    Delete(usize),
     Back,
 }
 
@@ -88,6 +92,9 @@ impl Picker {
 
         self.steer(ui, across, ch, foot - top);
         let mut pick = nav.choose.then_some(Pick::Card(self.at));
+        if pressed(&[KeyCode::Delete, KeyCode::X]) && self.cards.get(self.at).is_some_and(|c| c.delete) {
+            pick = Some(Pick::Delete(self.at));
+        }
         for (i, card) in self.cards.iter().enumerate() {
             let (x, y) = (left + (i % across) as f32 * cw, top + (i / across) as f32 * ch - self.scroll);
             let frame = Rect::new(x, y, w, h + 38.0 * u);
@@ -96,7 +103,8 @@ impl Picker {
                     self.at = i;
                 }
                 if nav.click {
-                    pick = Some(Pick::Card(i));
+                    let bin = card.delete && Picker::bin(ui, Rect::new(x, y, w, h)).contains(nav.mouse);
+                    pick = Some(if bin { Pick::Delete(i) } else { Pick::Card(i) });
                 }
             }
             if y < sh && y + ch > 0.0 {
@@ -135,6 +143,13 @@ impl Picker {
             (self.scroll - mouse_wheel().1.signum() * 30.0 * Ui::unit()).clamp(0.0, (rows * ch - room).max(0.0));
     }
 
+    /// The delete button, at the corner under the view.
+    fn bin(ui: &Ui, r: Rect) -> Rect {
+        let u = Ui::unit();
+        let w = ui.width("delete", 15.0 * u) + 14.0 * u;
+        Rect::new(r.x + r.w - w, r.y + r.h + 7.0 * u, w, 22.0 * u)
+    }
+
     fn card(ui: &Ui, card: &Card, r: Rect, on: bool) {
         let u = Ui::unit();
         let Rect { x, y, w, h } = r;
@@ -151,9 +166,17 @@ impl Picker {
             None => ui.centred("+", x + w / 2.0, y + h / 2.0 + 12.0 * u, 40.0 * u, pal::GRASS[4]),
         }
         ui.text(&card.title, x, y + h + 18.0 * u, 18.0 * u, if on { pal::GOLD[2] } else { pal::LIGHT });
+        if card.delete {
+            let b = Picker::bin(ui, r);
+            let over = b.contains(ui.nav.mouse);
+            draw_rectangle(b.x, b.y, b.w, b.h, color(if over { pal::CLOAK[2] } else { pal::EARTH[1] }));
+            let tint = if over { pal::LIGHT } else { pal::CLOAK[4] };
+            ui.centred("delete", b.x + b.w / 2.0, b.y + 15.0 * u, 15.0 * u, tint);
+        }
         // A long complaint about a broken file is cut to fit.
+        let room = if card.delete { w - Picker::bin(ui, r).w - 6.0 * u } else { w };
         let mut note = card.note.clone();
-        while ui.width(&note, 14.0 * u) > w && note.pop().is_some() {}
+        while ui.width(&note, 14.0 * u) > room && note.pop().is_some() {}
         ui.text(&note, x, y + h + 31.0 * u, 14.0 * u, pal::ROCK[4]);
     }
 }

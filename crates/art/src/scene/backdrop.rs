@@ -8,7 +8,8 @@ use crate::Id;
 use world::Biome;
 
 impl Scene<'_> {
-    pub(super) fn backdrop(&mut self) {
+    /// Paints it all, and says which picture was the sky.
+    pub(super) fn backdrop(&mut self) -> Id {
         match self.lv.biome {
             Biome::Meadow => self.meadow(),
             Biome::Swamp => self.swamp(),
@@ -16,7 +17,7 @@ impl Scene<'_> {
         }
     }
 
-    fn meadow(&mut self) {
+    fn meadow(&mut self) -> Id {
         let (h, t) = (self.view.h as f32, self.view.time);
         // In very tall windows the hills stay close enough to meet the woods.
         let horizon = (h * 0.60).max(h - 330.0);
@@ -26,9 +27,10 @@ impl Scene<'_> {
         self.layer(Id::Hills, horizon - 58.0, 0.18, 0.0);
         self.layer(Id::Woods, h - 192.0, 0.34, 0.0);
         self.layer(Id::Thicket, h - 192.0, 0.55, 0.0);
+        Id::Sky
     }
 
-    fn swamp(&mut self) {
+    fn swamp(&mut self) -> Id {
         let h = self.view.h as f32;
         let horizon = (h * 0.62).max(h - 300.0);
         self.layer(Id::Gloom, horizon - 545.0, 0.02, 0.0);
@@ -36,9 +38,10 @@ impl Scene<'_> {
         self.layer(Id::FarTrees, h - 505.0, 0.16, 0.0);
         self.layer(Id::MidTrees, h - 485.0, 0.32, 0.0);
         self.layer(Id::NearTrees, h - 470.0, 0.52, 0.0);
+        Id::Gloom
     }
 
-    fn fjord(&mut self) {
+    fn fjord(&mut self) -> Id {
         let h = self.view.h as f32;
         let horizon = (h * 0.60).max(h - 320.0).round();
         self.layer(Id::Night, horizon - 520.0, 0.01, 0.0);
@@ -49,6 +52,7 @@ impl Scene<'_> {
         self.layer(Id::Cliffs, horizon - 196.0, 0.12, 0.0);
         self.layer(Id::FarSpruce, h - 200.0, 0.28, 0.0);
         self.layer(Id::NearSpruce, h - 190.0, 0.50, 0.0);
+        Id::Night
     }
 
     /// Slow flakes, the near ones larger and quicker.

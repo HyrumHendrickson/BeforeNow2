@@ -19,8 +19,9 @@ pub struct Pad {
 }
 
 impl Pad {
-    /// Where the buttons are: left, right, down, jump, pause, use, talk, dash.
-    fn spots() -> [(Vec2, f32); 8] {
+    /// Where the buttons are: left, right, down, jump, pause, use, talk, dash,
+    /// and use for the second hand.
+    fn spots() -> [(Vec2, f32); 9] {
         let r = (screen_width().min(screen_height()) * 0.085).clamp(26.0, 46.0);
         let (w, y) = (screen_width(), screen_height() - r * 1.5);
         [
@@ -32,6 +33,7 @@ impl Pad {
             (vec2(w - r * 1.5, y - r * 2.4), r),
             (vec2(w - r * 3.9, y - r * 2.4), r),
             (vec2(w - r * 1.5, y - r * 4.8), r),
+            (vec2(w - r * 3.9, y - r * 4.8), r),
         ]
     }
 
@@ -44,7 +46,16 @@ impl Pad {
             fingers.iter().any(|t| !lifted(t.phase) && t.position.distance(at) < r * 1.25)
         };
         let axis = f32::from(held(1)) - f32::from(held(0));
-        Input { axis, down: held(2), jump: held(3), act: held(5), talk: held(6), dash: held(7) }
+        Input {
+            axis,
+            down: held(2),
+            jump: held(3),
+            act: held(5),
+            talk: held(6),
+            dash: held(7),
+            act2: held(8),
+            guard: false,
+        }
     }
 
     /// Asked of the mouse, which every touch also moves: unlike a touch, its
@@ -58,18 +69,21 @@ impl Pad {
         self.seen
     }
 
-    /// The dash button only shows once there is a dash.
-    pub fn draw(&self, ui: &Ui, dash: bool) {
+    /// Some buttons only show once there is a dash, or a second hand.
+    pub fn draw(&self, ui: &Ui, dash: bool, second: bool) {
         if !self.seen {
             return;
         }
         let cream = color(art::color::fade(pal::LIGHT, 190));
-        for (i, (c, r)) in Pad::spots().into_iter().take(if dash { 8 } else { 7 }).enumerate() {
+        for (i, (c, r)) in Pad::spots().into_iter().enumerate() {
+            if (i == 7 && !dash) || (i == 8 && !second) {
+                continue;
+            }
             draw_circle(c.x, c.y, r, color(art::color::fade(pal::DEEP, 110)));
             draw_circle_lines(c.x, c.y, r, 2.0, cream);
             if i > 4 {
                 let size = (r * 0.62).round();
-                ui.centred(["use", "talk", "dash"][i - 5], c.x, c.y + size * 0.32, size, pal::LIGHT);
+                ui.centred(["use", "talk", "dash", "use 2"][i - 5], c.x, c.y + size * 0.32, size, pal::LIGHT);
                 continue;
             }
             let (a, s) = (r * 0.42, Ui::unit());

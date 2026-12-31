@@ -18,17 +18,16 @@ fn read(slot: usize) -> Option<Result<Saved, String>> {
     store::read(&file(slot)).map(|text| Saved::parse(&text))
 }
 
-/// "dash and leap, 12 min"
+/// "5 hearts, 2 ghosts, 12 min"
 fn sum_up(s: &Saved) -> String {
-    let powers: Vec<_> = Power::ALL.into_iter().filter(|&p| s.powers.has(p)).map(Power::name).collect();
-    let powers = match powers.split_last() {
-        None => "no powers yet".to_string(),
-        Some((last, [])) => last.to_string(),
-        Some((last, more)) => format!("{} and {last}", more.join(", ")),
+    let ghosts = match Power::ALL.into_iter().filter(|&p| s.powers.has(p)).count() {
+        0 => String::new(),
+        1 => ", 1 ghost".into(),
+        n => format!(", {n} ghosts"),
     };
     let minutes = (s.time / 60.0) as u32;
     let time = if minutes < 60 { format!("{minutes} min") } else { format!("{} h {} min", minutes / 60, minutes % 60) };
-    format!("{powers}, {time}")
+    format!("{} hearts{ghosts}, {time}", s.life)
 }
 
 impl App {
@@ -48,9 +47,17 @@ impl App {
     }
 
     fn card(&self, slot: usize) -> Card {
-        let broken = |note: String| Card { title: format!("journey {}", slot + 1), note, view: None, broken: true };
+        let broken = |note: String| Card {
+            title: format!("journey {}", slot + 1),
+            note,
+            view: None,
+            broken: true,
+            delete: true,
+        };
         match read(slot) {
-            None => Card { title: "a new journey".into(), note: String::new(), view: None, broken: false },
+            None => {
+                Card { title: "a new journey".into(), note: String::new(), view: None, broken: false, delete: false }
+            }
             Some(Err(e)) => broken(e),
             Some(Ok(saved)) => match self.level(&saved.rest) {
                 Some(lv) => Card::resting(&self.art, &lv, lv.name.clone(), sum_up(&saved)),
@@ -63,6 +70,7 @@ impl App {
         Ui::shade(0.55);
         match self.picker.show(&self.ui, "whose journey?", Some("back")) {
             Some(Pick::Back) => self.go(Mode::Title),
+            Some(Pick::Delete(slot)) => self.go(Mode::Delete(slot)),
             Some(Pick::Card(slot)) if read(slot).is_some() => self.go(Mode::Journey(slot)),
             Some(Pick::Card(slot)) => self.begin(slot),
             None => {}
@@ -83,10 +91,10 @@ impl App {
     pub(super) fn journey(&mut self, slot: usize) {
         let broken = self.picker.cards.get(slot).is_none_or(|c| c.broken);
         let first = if broken { "this one cannot be opened" } else { "carry on" };
-        let items = [first, "erase", "back"].map(String::from);
+        let items = [first, "delete", "back"].map(String::from);
         match self.menu(&format!("journey {}", slot + 1), &items) {
             Some((0, _)) => self.take_up(slot),
-            Some((1, _)) => self.go(Mode::Erase(slot)),
+            Some((1, _)) => self.go(Mode::Delete(slot)),
             Some(_) => self.go(Mode::Journeys),
             None if self.ui.nav.back => self.go(Mode::Journeys),
             None => {}
@@ -102,18 +110,18 @@ impl App {
         }
     }
 
-    pub(super) fn erase(&mut self, slot: usize) {
-        let items = ["keep it", "erase it for good"].map(String::from);
-        match self.menu(&format!("erase journey {}?", slot + 1), &items) {
+    pub(super) fn delete(&mut self, slot: usize) {
+        let items = ["keep it", "delete it for good"].map(String::from);
+        match self.menu(&format!("delete journey {}?", slot + 1), &items) {
             Some((1, _)) => {
                 let gone = store::remove(&file(slot));
                 self.choose_journey();
                 if let Err(e) = gone {
-                    self.say(&format!("It could not be erased: {e}"));
+                    self.say(&format!("It could not be deleted: {e}"));
                 }
             }
-            Some(_) => self.go(Mode::Journey(slot)),
-            None if self.ui.nav.back => self.go(Mode::Journey(slot)),
+            Some(_) => self.go(Mode::Journeys),
+            None if self.ui.nav.back => self.go(Mode::Journeys),
             None => {}
         }
     }

@@ -38,7 +38,8 @@ void main() {
 /// Draws scenes at game resolution, then enlarges them by whole pixels.
 pub struct Screen {
     art: Vec<Texture2D>,
-    chunks: Vec<(u32, Texture2D)>,
+    /// Each with its version, and the caves behind it if it has any.
+    chunks: Vec<(u32, Texture2D, Option<Texture2D>)>,
     shade: Option<Texture2D>,
     canvas: Option<RenderTarget>,
     opaque: Material,
@@ -61,10 +62,13 @@ impl Screen {
         self.chunks.truncate(terrain.chunks.len());
         for (i, img) in terrain.chunks.iter().enumerate() {
             let version = terrain.version[i];
-            match self.chunks.get(i) {
-                Some((v, _)) if *v == version => {}
-                Some(_) => self.chunks[i] = (version, upload(img)),
-                None => self.chunks.push((version, upload(img))),
+            if self.chunks.get(i).is_some_and(|c| c.0 == version) {
+                continue;
+            }
+            let fresh = (version, upload(img), terrain.backs[i].as_ref().map(upload));
+            match self.chunks.get_mut(i) {
+                Some(old) => *old = fresh,
+                None => self.chunks.push(fresh),
             }
         }
     }
@@ -104,7 +108,7 @@ impl Screen {
         cam.zoom.y = cam.zoom.y.abs();
         cam.render_target = Some(canvas.clone());
         set_camera(&cam);
-        clear_background(color(art::palette::SKY[0]));
+        clear_background(color(frame.sky));
         for b in &frame.blits {
             self.blit(b);
         }
@@ -119,6 +123,7 @@ impl Screen {
         let tex = match b.tex {
             Tex::Art(id) => self.texture(id),
             Tex::Chunk(i) => &self.chunks[i].1,
+            Tex::Back(i) => self.chunks[i].2.as_ref().expect("only caves have backs"),
             Tex::Shade => self.shade.as_ref().expect("a frame that lays down the dark carries it"),
         };
         let [x, y, w, h] = b.src.map(|v| v as f32);

@@ -5,6 +5,7 @@
 //! sends that list to the graphics card; `soft::render` draws it to memory.
 //! Both show exactly the same pixels.
 
+mod cave;
 pub mod color;
 mod fjord;
 mod fjord_sky;
@@ -26,6 +27,8 @@ mod norse;
 pub mod palette;
 mod props;
 mod relics;
+mod rubble;
+mod scarecrow;
 pub mod scene;
 mod shape;
 mod sheet;
@@ -34,10 +37,12 @@ pub mod soft;
 mod stavkirke;
 mod terrain;
 mod theme;
+mod troll;
 mod waterfall;
 mod well;
 
-pub use gear::ICON;
+pub use gear::{HEART, ICON};
+pub use ghost::{GHOST_H, MIDDLE};
 pub use image::Image;
 pub use sheet::{Art, Id};
 pub use terrain::{Terrain, CHUNK};

@@ -86,14 +86,17 @@ impl Journey {
         }
     }
 
-    /// Wakes by the last fire rested at, whole again.
+    /// Wakes sitting by the last fire they sat by, whole again.
     pub fn wake(&mut self, lv: &Level) {
         let (x, y) = lv.find(Kind::Campfire).or(lv.spawn()).unwrap_or((1, 1));
         // Beside it, if there is level ground there, rather than in it.
         let cell = (x + beside(lv, (x, y), -1).unwrap_or(0) * 2, y);
         self.arrive(lv, &self.rest.clone(), cell);
         self.hero.facing = if self.hero.x < (x * world::TILE) as f32 { 1.0 } else { -1.0 };
-        self.hearts = HEARTS;
+        self.hearts = self.life;
+        if lv.find(Kind::Campfire).is_some() {
+            self.deed = Some((Deed::Sit, SIT_DOWN + DT));
+        }
     }
 
     pub(super) fn arrive(&mut self, lv: &Level, room: &str, cell: (i32, i32)) {
@@ -101,7 +104,8 @@ impl Journey {
         self.receive();
         self.room = room.into();
         self.wisps = Wisp::all(lv);
-        (self.ghost, self.deed) = (None, None);
+        self.muster(lv);
+        (self.ghost, self.deed, self.boomerang) = (None, None, None);
         let (x, y) = foot(cell);
         self.hero.wake_at(x, y);
         self.clear = false;

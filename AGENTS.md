@@ -79,26 +79,41 @@ All the numbers live in `crates/sim/src/tune.rs`. Change feel there and nowhere 
 - Forgive the player: late jumps, early jumps, clipped corners. Hurt boxes are smaller than they look.
 - A full jump rises just over five tiles and crosses about seven.
 - Hazards warn before they hurt. Marsh gas bubbles and glows for a second and a half before it burns.
-- Water slows but never traps: a kick upwards always works.
+- Deep water drowns whoever cannot swim: they have a second to see it coming, lose a heart, and wake on the bank. One tile of water is only waded through. Never make deep water the only way before the swimming ghost can be had.
 - New abilities must change how old rooms are crossed, not only open doors.
 
 ## What the player carries
 
-The rules live in `crates/sim/src/journey.rs`, with tests that play them.
+The rules live in `crates/sim/src/journey.rs` and the files beside it, with tests that play them.
 
-- One item at a time, changed only while sitting at a lit fire. The choice should always cost something: with the pipes you cannot fight, with the sword you cannot see.
-- Fire is hope. A lit fire heals, is where the fallen wake, and stays lit.
+- Everyone sets out with nothing. Items are found, kept in the pack, and changed only while sitting at a lit fire.
+- One item at a time, until a ghost lends a second hand. The choice should always cost something: with the pipes you cannot fight, with the sword you cannot see.
+- A find is unique in a journey, not in the world. The same item or ghost may be placed in many rooms; once one is found, every other copy becomes a life, one more heart for good (`Journey::stands` says what is there now). So a second copy is never wasted: place it where it is worth the climb.
+- The shield stops harm from ahead only. Anything that hurts must say where it comes from, as `body::thorns` and `gas::fires` do, so that the shield works against it without knowing what it is.
+- Powers have no signs on the screen. The player knows them by using them.
+- Everyone starts with three hearts (`tune::HEARTS`). Only lives add to them.
+- Fire is hope, and stays lit. Sitting by one heals, saves, and makes it the fire where the fallen wake, still seated. Lighting one does none of this: the player has to sit down.
 - Harm puts the candle out. Never put it out for a reason the player could not see coming.
 - Ghosts are persons, not pick-ups. The player may always say no.
 - A swing is thrown with the whole body. What the hero does with an item is painted as one figure in `crates/art/src/hero/`, never as an item moving over a still hero.
 - Whatever takes a moment is a `Deed` (`crates/sim/src/journey/deeds.rs`): one at a time, on one clock, with a pose of its own. Everything the hero does should be seen being done, so a new action needs a new deed, not a new timer.
 - A ghost has no face, only two faint lights. It is painted with the wanderer's clean outline and flat steps of colour; soft shading and grit look foreign here.
 - What must outlast the evening goes through `sim::Saved`. A new field in `Journey` that matters to the player needs a line there, and older files must still open.
-- Never take control away: moving breaks off any deed. Only the moment inside a well or a waterfall is out of the player's hands.
+- Never take control away: moving breaks off any deed. Only the moment inside a well or a waterfall, or in a troll's fist, is out of the player's hands.
 
-## Combat and puzzles (to come)
+## Creatures
 
-- Every attack is announced by a pose readable in silhouette, before it can hurt.
+The rules live in `crates/sim/src/foe.rs` and the files beside it. Where creatures and the hero meet is `journey/fight.rs`, with tests that play whole fights.
+
+- A creature is placed in a level like anything else, and keeps to the level ground it stands on.
+- Every blow has three parts: `Wind`, `Strike`, `Spent`. The wind-up is announced by a pose readable in silhouette, before it can hurt. While spent, the creature is open to an answer. A new attack is a new `Blow`, not a new state.
+- Each breed asks one question that no other does. The scarecrow: can you keep an eye on it? The troll: can you wait for your moment?
+- A blow from a creature throws the hero back; only the place itself sets them on safe ground. A shield stops blows from ahead, but never an open hand.
+- Great creatures (`Breed::great`) sleep until music wakes them. Once woken they stay awake, so that whoever woke one with the pipes can go and fetch a sword. Beaten, they stay beaten, and leave a life.
+- Never put a creature where a ghost is spoken with, or on the only way past before there is anything to fight it with, unless it can be outrun.
+
+## Combat and puzzles
+
 - Hits have weight: a brief freeze, a spark, a push. Never screen clutter.
 - A puzzle uses things the player already understands. If it needs text, redesign it.
 - Teach each idea safely, test it, twist it, then mix it with an older one.
@@ -121,7 +136,7 @@ You cannot see the window, and you do not need it.
 ```sh
 loom list                       # 0. what levels are there?
 loom show FILE                  # 1. read the map; rulers give coordinates
-# 2. edit: fill TILE X Y W H, place KIND X Y. If any line fails, nothing is saved.
+# 2. edit: fill, flood, place, set, move, copy, clear, grow. If any line fails, nothing is saved.
 loom run FILE <<'END'
 # whole-line comments are allowed
 fill ground 40 23 6 2
@@ -136,10 +151,13 @@ loom render FILE out.png 30 15 40 22    #    and at real size, one screen
 
 Coordinates are tiles from the top left, starting at 0 0, and y grows downwards. A floor at row 30 means things stand at row 29. `loom help` lists tiles, kinds and edits.
 
-New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` (or `fjord`) if it is not a meadow.
+New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biome swamp` (or `fjord`) for another background.
 
 **Things that behave**
-- **Every room needs** one `campfire`, one `grave` with a ghost (`loom do FILE ghost dash`, `leap` or `cling`), at least one `waterfall` to arrive by, and at least one `well` to leave by. `loom check` says what is missing, and that all of them can be reached without powers.
+- **Every room needs** one `campfire`, at least one `waterfall` to arrive by, and at least one `well` to leave by. `loom check` says what is missing, and that these can be reached without powers.
+- Some things take a last word that says which: `place grave 40 28 swim` (`dash`, `leap`, `cling`, `swim`, `carry`), `place item 12 28 shield` (`pipes`, `candle`, `sword`, `shield`, `boomerang`). `set X Y WHICH` changes it later. `loom rooms` lists where every one of them can be found.
+- `item` floats, so it needs no floor. It is picked up by touch, or by the boomerang.
+- A grave may lie behind any power but its own. Items may lie behind any.
 - Passages go one way: into a `well`, and out of a `waterfall` somewhere else. Join them with `loom link ROOM WELL ROOM WATERFALL`; `loom rooms` shows the whole world, and says if some room has no way back. Several wells may share a waterfall.
 - `well` is 3 tiles wide and wants 4 clear cells above, because it is jumped into. Walking past it is safe, so it may stand on the main path.
 - `waterfall` is 5 tiles wide and 8 tall. The hero falls out from halfway up and lands about two tiles towards the middle of the room, so keep that side level and free of harm.
@@ -147,10 +165,25 @@ New level: `loom new levels/NAME.level W H Title Words`, then `loom do FILE biom
 - `campfire`: think of the walk to it. A candle has to get here from the last fire without a scratch, so that walk is the room's first challenge.
 - `vent` stands on the floor of a pool or on land. Its fire is about three tiles tall and rises from the water's surface. Vents in different columns burn at different times. Leave a way past that needs only patience.
 - `wisp` floats anywhere, needs no floor, and flees the hero. Put it where the player will look, over water or beyond a ledge, not where they must go.
+- `scarecrow` goes up to 9 tiles either way over level ground, whenever the hero looks away. It is slower than a run.
 - `cypress` may stand in water. It is 22 tiles tall and up to 11 wide.
 - `hut` has a deck exactly three tiles above its feet. To make it standable, fill planks there, from four tiles left of the hut to four tiles right.
-- `stavkirke` is 13 tiles wide and 17 tall, `longship` 14 by 8, `troll` 9 by 8, `stabbur` 8 by 8, `spruce` up to 15 tall. Give each a level floor and nothing in front of it.
+- `stavkirke` is 13 tiles wide and 17 tall, `longship` 14 by 8, `troll` 9 by 8 (and he wakes: give him 25 level tiles, 9 of them clear above), `stabbur` 8 by 8, `spruce` up to 15 tall. Give each a level floor and nothing in front of it.
+- Caves are `hollow`, not `air`: air with earth behind it. Use `air` only where the sky should show. Water, planks and thorns take the cave's wall by themselves.
 - Water is painted best in pools two to five tiles deep, one tile below the bank.
+
+**A place for every way of moving**
+
+Each room has somewhere that only the dash opens, and the same for the leap, the cling and the swim. A test insists on it for the rooms that ship. What works, with today's numbers in `tune.rs`:
+
+| Opens to | Build | |
+| --- | --- | --- |
+| dash | a tunnel 3 tiles high with a gap 6 wide, thorns one tile below the floor | keep the roof low on both sides of the gap, or there is no way back |
+| leap | a plank 6 to 9 tiles up | a plank, because walls can be clung to |
+| cling | a sheer wall of 10 tiles or more | a double jump reaches 9 |
+| swim | a flooded passage from a deep pool to a dry cave | the cave's floor just above its water |
+
+`loom check` notes which power opens what, and refuses places that a hero can get into but not out of. Put something worth having in each, and never put the way onward there.
 
 **What makes a good room**
 - One clear idea, and one thing worth looking at.
