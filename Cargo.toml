@@ -15,7 +15,7 @@ sim = { path = "crates/sim" }
 art = { path = "crates/art" }
 stage = { path = "crates/stage" }
 macroquad = { version = "0.4", default-features = false }
-png = "0.17"
+png = "0.18"
 
 # `n % 2 == 0` reads better than `n.is_multiple_of(2)`.
 [workspace.lints.clippy]
